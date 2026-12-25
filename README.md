@@ -13,11 +13,18 @@ Use Node.js 26 with npm. Run `npm ci` and `npm run dev` to build and serve at ht
 
 ## How the pages are built
 
-- `page.js` builds the HTML. The server sends finished pages, and the browser only builds them if the server did not.
+- `page.js` builds the HTML and `render.js` puts it into the built `index.html`. The server sends finished pages, and the browser only builds them if the server did not.
 - `site.js` runs the doorway walk, header, dialogs and gallery. `style.css` holds the whole public design, with the colours at the top.
 - `flow.css` holds all movement: things open, light up or are drawn. Remove its link from `index.html` and the site is complete but still. Visitors whose device asks for reduced motion get the still version automatically.
 - `admin.js` and `admin.css` are the editor. `content.js` holds the starting text and the validation.
 - `previous-design/` is a copy of the site before the redesign. `public-site.js`, `slides.js` and `motion.css` are no longer used.
+
+## Publishing on Vercel
+
+- `vercel.json` holds every setting. In Vercel choose "Import single project" for the app at `/`, not `previous-design`, and leave the settings as they are.
+- Vercel runs `npm run build:static`, which writes the four public pages as finished files in `static/`. Each push to the main branch publishes again.
+- Vercel cannot keep the SQLite database or uploaded images, so there is no `/admin` there. Edit the text in `content.js`, add pictures to `public/`, then push. Past events drop off at the next publish.
+- To let the trust edit the site themselves, run `server.js` on a host with a persistent disk, as described below.
 
 ## Operations
 

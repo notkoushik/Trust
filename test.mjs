@@ -1,5 +1,6 @@
 ﻿import { chromium } from "playwright";
-import { spawn } from "node:child_process";
+import express from "express";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -223,14 +224,14 @@ async function walk(width) {
 }
 
 // Everything tied to scrolling must be complete by the time it has been read
-async function motion(width, height) {
+async function motion(width, height, base = url) {
   const v = await page(width, "no-preference");
   await v.setViewportSize({ width, height });
   const bottom = () =>
     v.evaluate(() =>
       scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
     );
-  await v.goto(url);
+  await v.goto(base);
   // Scrolling at once must not strand the doors in front of the artwork
   await v.evaluate(() => scrollTo({ top: 400, behavior: "instant" }));
   await v.waitForFunction(
@@ -249,7 +250,7 @@ async function motion(width, height) {
     }),
   );
   for (const path of ["/visit", "/programmes", "/gallery"]) {
-    await v.goto(url + path);
+    await v.goto(base + path);
     await bottom();
     await v.waitForFunction(
       () =>
@@ -267,12 +268,8 @@ async function motion(width, height) {
   await v.keyboard.press("ArrowRight");
   await v.keyboard.press("Escape");
   await v.waitForSelector("#viewer", { state: "hidden" });
-  await v.waitForTimeout(700);
-  assert.equal(
-    await v.evaluate(
-      () => [...document.images].filter((i) => i.style.viewTransitionName).length,
-    ),
-    0,
+  await v.waitForFunction(() =>
+    [...document.images].every((i) => !i.style.viewTransitionName),
   );
   // The header steps aside while reading down and returns on the way up
   await v.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
@@ -281,7 +278,7 @@ async function motion(width, height) {
   await v.waitForTimeout(700);
   await v.click("#give .close");
   await v.waitForSelector("#give", { state: "hidden" });
-  console.log("Motion passed", width);
+  console.log("Motion passed", width, base === url ? "" : "as plain files");
   await v.close();
 }
 
@@ -293,6 +290,47 @@ async function plain() {
   assert(await v.isVisible("h1"));
   assert.equal(await v.isVisible(".leaf"), false);
   await v.close();
+}
+
+// The same pages as plain files, served the way vercel.json asks
+async function files() {
+  execFileSync(process.execPath, ["static.js"]);
+  const { headers } = JSON.parse(readFileSync("vercel.json", "utf8"));
+  const app = express();
+  app.use((req, res, next) => {
+    for (const rule of headers)
+      if (new RegExp(`^${rule.source}$`).test(req.path))
+        for (const { key, value } of rule.headers) res.set(key, value);
+    next();
+  });
+  app.use(express.static("static", { extensions: ["html"] }));
+  const host = app.listen(5199, "127.0.0.1");
+  await once(host, "listening");
+  const base = "http://127.0.0.1:5199";
+  try {
+    assert.equal((await fetch(base + "/admin")).status, 404);
+    const v = await page(1340, "no-preference");
+    const doors = () =>
+      v.evaluate(
+        () => getComputedStyle(document.querySelector(".leaf")).display,
+      );
+    for (const path of ["/visit", "/programmes", "/gallery", "/"]) {
+      const res = await v.goto(base + path);
+      assert.equal(res.status(), 200);
+      assert.match(await res.text(), /<h1>/);
+      await v.waitForSelector("h1");
+    }
+    assert.equal(await doors(), "block");
+    await v.click('header a[href="/visit"]');
+    await v.waitForURL("**/visit");
+    await v.click(".brand");
+    await v.waitForURL(base + "/");
+    assert.equal(await doors(), "none");
+    await v.close();
+    await Promise.all([motion(1440, 900, base), motion(390, 844, base)]);
+  } finally {
+    host.close();
+  }
 }
 
 try {
@@ -309,6 +347,7 @@ try {
     motion(820, 1180),
     plain(),
   ]);
+  await files();
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

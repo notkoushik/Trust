@@ -14,8 +14,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { complete, defaults, validate } from "./content.js";
-import { page } from "./page.js";
-import { escape } from "./utils.js";
+import { render } from "./render.js";
 
 const app = express();
 const data = resolve(
@@ -226,24 +225,13 @@ app.get("/admin", (req, res) => res.sendFile(join(dist, "index.html")));
 app.get(["/", "/visit", "/programmes", "/gallery"], (req, res) => {
   // Moving between our own pages skips the arrival, so it plays once a visit
   const arriving = req.get("sec-fetch-site") !== "same-origin";
-  const { title, description, image, icon, html } = page(
+  const document = render(
+    readFileSync(join(dist, "index.html"), "utf8"),
     req.path.split("/")[1],
     site().content,
+    `${req.protocol}://${req.get("host")}`,
     arriving,
   );
-  const base = `${req.protocol}://${req.get("host")}`;
-  const parts = {
-    "<title>Sri Lalitha Maheshwari Ashram</title>": `<title>${escape(title)}</title>
-    <meta name="description" content="${escape(description)}" />
-    <meta property="og:title" content="${escape(title)}" />
-    <meta property="og:description" content="${escape(description)}" />
-    <meta property="og:image" content="${escape(base + image)}" />`,
-    'href="/emblem.webp"': `href="${escape(icon)}"`,
-    '<div id="root"></div>': `<div id="root">${html}</div>`,
-  };
-  let document = readFileSync(join(dist, "index.html"), "utf8");
-  for (const [find, value] of Object.entries(parts))
-    document = document.replace(find, () => value);
   res
     .set({ "Cache-Control": "no-cache", Vary: "Sec-Fetch-Site" })
     .type("html")
