@@ -1,0 +1,242 @@
+// Builds the public pages as HTML. Used by the server for the first paint and
+// by the browser as a fallback, so it must not touch the DOM.
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Mail,
+  Phone,
+  X,
+} from "lucide";
+import { escape } from "./utils.js";
+
+const icon = (node) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${node
+    .map(
+      ([tag, attrs]) =>
+        `<${tag} ${Object.entries(attrs)
+          .map(([k, v]) => `${k}="${v}"`)
+          .join(" ")}/>`,
+    )
+    .join("")}</svg>`;
+const link = (url, text, symbol = ArrowRight) =>
+  `<a class="link" href="${url}">${text}${icon(symbol)}</a>`;
+const heading = (s) => `<p class="label">${s.label}</p><h2>${s.title}</h2>`;
+const photo = ({ image, alt }, extra = 'loading="lazy" decoding="async"') =>
+  `<img src="${image}" alt="${alt}" ${extra}>`;
+
+// Doorways from the outermost to the one around the sanctum. The number is the
+// size of each opening relative to the sanctum.
+const doors = [1.42, 1.3, 1.19, 1.09]
+  .map((size) => `<i class="door" style="--r:${size}" data-size="${size}"></i>`)
+  .join("");
+
+// A muggulu is drawn at the threshold as one unbroken line looping around rows
+// of dots. The line crosses between dots and turns back at each edge, and it
+// closes into a single stroke when the row and column counts share no divisor.
+function muggulu(rows, columns) {
+  const w = columns * 2,
+    h = rows * 2,
+    at = (n) => Number(n.toFixed(2));
+  const point = (x, y) =>
+    `${at(x === 0 ? -0.22 : x === w ? w + 0.22 : x)} ${at(y === 0 ? -0.22 : y === h ? h + 0.22 : y)}`;
+  let x = 0,
+    y = 1,
+    dx = 1,
+    dy = 1,
+    d = "M" + point(x, y);
+  do {
+    const flat = x === 0 || x === w;
+    const upright = y === 0 || y === h;
+    const nx = x + dx,
+      ny = y + dy;
+    const from = [flat ? 0 : dx, upright ? 0 : dy];
+    if (nx === 0 || nx === w) dx = -dx;
+    if (ny === 0 || ny === h) dy = -dy;
+    const to = [
+      nx === 0 || nx === w ? 0 : nx - x,
+      ny === 0 || ny === h ? 0 : ny - y,
+    ];
+    const start = flat || upright ? 0.72 : 0.3,
+      end = to[0] && to[1] ? 0.3 : 0.72;
+    if (start === 0.3 && end === 0.3) d += "L" + point(nx, ny);
+    else {
+      const edge = (n, size) => (n === 0 ? -0.22 : n === size ? size + 0.22 : n);
+      d += `C${at(edge(x, w) + from[0] * start)} ${at(edge(y, h) + from[1] * start)} ${at(edge(nx, w) - to[0] * end)} ${at(edge(ny, h) - to[1] * end)} ${point(nx, ny)}`;
+    }
+    x = nx;
+    y = ny;
+  } while (!(x === 0 && y === 1 && dx === 1 && dy === 1));
+  let dots = "";
+  for (let i = 1; i < w; i += 2)
+    for (let j = 1; j < h; j += 2) dots += `M${i} ${j}h0`;
+  return `<svg class="muggulu" viewBox="-.4 -.4 ${w + 0.8} ${h + 0.8}" aria-hidden="true"><path class="dots" d="${dots}"/><path class="line" pathLength="1" d="${d}Z"/></svg>`;
+}
+const threshold = muggulu(3, 20);
+
+// `arriving` plays the opening of the sanctum doors, on a first visit only
+export function page(route, raw, arriving = false) {
+  const data = JSON.parse(JSON.stringify(raw), (k, v) =>
+    typeof v === "string" ? escape(v) : v,
+  );
+  const {
+    identity: id,
+    navigation: n,
+    homepage: h,
+    shortcuts: q,
+    founder: f,
+    programmes: p,
+    seva: s,
+    trust: t,
+    gallery: g,
+    reviews: r,
+    visit: v,
+    contact: c,
+    donations: d,
+  } = data;
+  const tel = "tel:" + c.phone.replace(/[^+0-9]/g, "");
+  const mail = "mailto:" + c.email;
+  const donate = (text, style = "") =>
+    `<button class="pill ${style}" data-give>${text}</button>`;
+  const nav = [
+    ["about", "/#about"],
+    ["programmes", "/programmes"],
+    ["seva", "/#seva"],
+    ["trust", "/#trust"],
+    ["gallery", "/gallery"],
+    ["visit", "/visit"],
+  ];
+
+  const header = `<header class="top"><a class="brand" href="/" aria-label="${n.home}"><img src="${id.logo}" alt="" width="56" height="56"><span>${id.name}<small>${id.suffix}</small></span></a>
+<nav id="menu" aria-label="Main">${nav.map(([key, path]) => `<a href="${path}"${key === route ? ' aria-current="page"' : ""}>${n[key]}</a>`).join("")}<span class="menu-foot" lang="te">${id.telugu}</span></nav>
+${donate(n.donate)}<button class="toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><i></i><i></i></button></header>`;
+
+  const [slide, ...scenes] = h.slides;
+  const [first, ...rest] = slide.title.split("\n");
+  const scene = (item) =>
+    item
+      ? `<section class="scene">${photo(item)}<div><h2>${item.title}</h2><p>${item.description}</p></div></section>`
+      : "";
+  const hero = `<section class="darshan${arriving ? " arriving" : ""}" id="home"><div class="view">
+<div class="corridor" aria-hidden="true">${doors}</div>
+<div class="sanctum">${photo(slide, 'fetchpriority="high"')}${arriving ? '<i class="leaf"></i><i class="leaf"></i>' : ""}</div>
+<p class="mantra" lang="te">${id.mantra}</p>
+<h1><span>${first}</span> <span>${rest.join("\n")}</span></h1>
+<a class="enter" href="#welcome">${h.explore}${icon(ArrowDown)}</a>
+<div class="welcome" id="welcome"><p class="telugu" lang="te">${id.telugu}</p><p class="lead">${slide.description}</p>
+<div class="buttons"><a class="pill" href="/visit">${h.visit}</a>${donate(s.link, "ghost")}</div></div>
+</div></section>`;
+
+  const today = `<nav class="today" aria-label="Visitor information">${[
+    ["/#contact", q.hours, `<span data-hours="${c.hours}">${c.hours}</span>`],
+    ["/programmes", q.activities, q.activitiesText],
+    ["/#seva", q.seva, q.sevaText],
+    ["/visit", q.directions, q.location],
+  ]
+    .map(
+      ([url, title, text]) =>
+        `<a href="${url}"><b>${title}</b><span>${text}</span></a>`,
+    )
+    .join("")}</nav>`;
+
+  const words = f.quote.split(/\s+/);
+  const about = `<section class="block about" id="about">
+<blockquote style="--n:${words.length}">${words.map((word, i) => `<span style="--i:${i}">${word}</span>`).join(" ")}</blockquote>
+<figure><div class="frame"><span>${photo(f)}</span></div><figcaption><b>${f.name}</b>${f.role}</figcaption></figure>
+<div class="prose">${heading(f)}<p>${f.description}</p>${link("#activities", f.link, ArrowDown)}</div></section>`;
+
+  const activities = `<section class="block worship" id="activities">${heading(p)}
+<ul class="rows">${p.activities.map((a) => `<li><h3>${a.title}</h3><p>${a.description}</p></li>`).join("")}</ul>
+${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
+
+  const festivals = p.festivals.length
+    ? `<section class="block year"><div><h2>${p.festivalsTitle}</h2><p>${p.festivalsNote}</p></div>
+<ul>${p.festivals.map((a) => `<li><span lang="te">${a.telugu}</span><h3>${a.title}</h3><b>${a.season}</b><p>${a.description}</p></li>`).join("")}</ul></section>`
+    : "";
+
+  const seva = `<section class="seva" id="seva"><div class="block">
+<div class="seva-head">${heading(s)}${donate(s.link, "gold")}</div>
+<ul>${s.services.map((a) => `<li><h3>${a.title}</h3><p>${a.description}</p></li>`).join("")}</ul>
+<div class="photos">${s.photos.map((a) => `<figure>${photo(a)}<figcaption>${a.alt}</figcaption></figure>`).join("")}</div></div></section>`;
+
+  const trust = `<section class="trust" id="trust"><div class="block">
+<div class="seal">${photo({ image: t.image, alt: "" })}<p lang="te">${id.motto}</p></div>
+<div>${heading(t)}<p>${t.description}</p>
+<dl>${t.registrations.map((a) => `<div><dt>${a.title}</dt><dd>${a.description}</dd></div>`).join("")}</dl>${donate(t.link)}</div></div></section>`;
+
+  const thumbs = g.photos
+    .map((a) => `<button class="thumb" data-photo>${photo(a)}</button>`)
+    .join("");
+  const gallery = route
+    ? `<section class="block"><div class="wall">${thumbs}</div></section>`
+    : `<section class="gallery" id="gallery"><div class="block">${heading(g)}
+<div class="strip-tools"><button data-strip="-1" aria-label="Previous photos">${icon(ArrowLeft)}</button><button data-strip="1" aria-label="More photos">${icon(ArrowRight)}</button></div></div>
+<div class="strip" tabindex="0" role="group" aria-label="${g.title}">${thumbs}</div><div class="block">${link("/gallery", g.link)}</div></section>`;
+
+  const reviews = r.reviews.length
+    ? `<section class="voices" id="reviews"><div class="block"><h2>${r.title}</h2><ul>${r.reviews.map((a) => `<li><blockquote>${a.quote}</blockquote><b>${a.name}</b><span>${a.location}</span></li>`).join("")}</ul></div></section>`
+    : "";
+
+  const footer = `<footer id="contact"><div class="block">${threshold}<div class="visit">${heading(c)}<p class="hours">${c.hours}</p><p>${c.days}. ${c.note}</p></div>
+<div><h3>${c.addressTitle}</h3><p>${c.address}</p>${link(c.mapUrl, c.directions, ArrowUpRight)}</div>
+<div><h3>${c.contactTitle}</h3><p><a href="${tel}">${c.phone}</a>
+<a href="${mail}">${c.email}</a></p>${link(mail + "?subject=Volunteering", c.volunteer, ArrowUpRight)}</div>
+<p class="colophon" lang="te">${id.telugu}</p>
+<p class="bottom"><span>© ${id.name} ${id.suffix}</span><a href="#top">${n.back}</a></p></div></footer>`;
+
+  const close = `<button class="close" aria-label="Close">${icon(X)}</button>`;
+  const dialogs = `<dialog id="give" aria-label="${d.title}">${close}<img src="${id.logo}" alt=""><h2>${d.title}</h2><p>${d.description}</p><a class="pill" href="${tel}">${icon(Phone)}${c.phone}</a>${link(mail + "?subject=Donation%20enquiry", d.emailLabel, Mail)}</dialog>
+<dialog id="viewer" aria-label="${g.title}">${close}<img alt=""><div><button data-turn="-1" aria-label="Previous photo">${icon(ArrowLeft)}</button><span aria-live="polite"></span><button data-turn="1" aria-label="Next photo">${icon(ArrowRight)}</button></div></dialog>`;
+
+  const banner = (title, image, text = "") =>
+    `<section class="banner"><div><p class="label"><a href="/">${n.home}</a></p><h1>${title}</h1>${text && `<p>${text}</p>`}</div><div class="frame">${photo({ image, alt: "" }, "")}</div></section>`;
+
+  const now = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Kolkata",
+  }).format(new Date());
+  const upcoming = p.events
+    .filter((e) => e.date >= now)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const date = (value) =>
+    new Date(value + "T12:00:00Z").toLocaleDateString("en-IN", {
+      dateStyle: "long",
+      timeZone: "Asia/Kolkata",
+    });
+  const events = `<section class="block events"><h2>${p.eventsTitle}</h2>${
+    upcoming.length
+      ? `<ul class="rows">${upcoming.map((e) => `<li><div><time datetime="${e.date}">${date(e.date)}</time><h3>${e.title}</h3></div><p><b>${e.time}, ${e.location}</b>${e.description}</p></li>`).join("")}</ul>`
+      : `<p class="lead">${p.empty}</p>${link(tel, p.call, Phone)}`
+  }</section>`;
+
+  const guide = `<section class="block guide"><div class="prose"><h2>${c.addressTitle}</h2><p>${v.description}</p><p><b>${c.days}, ${c.hours}</b>\n${c.address}</p><a class="pill" href="${c.mapUrl}">${c.directions}${icon(ArrowUpRight)}</a></div>
+<div><h2>${v.questionsTitle}</h2>${v.questions.map((a, i) => `<details${i ? "" : " open"}><summary>${a.title}</summary><p>${a.description}</p></details>`).join("")}</div></section>`;
+
+  const main =
+    {
+      programmes: () =>
+        banner(n.programmes, p.image) + events + activities + festivals,
+      visit: () => banner(v.title, v.image) + guide,
+      gallery: () => banner(g.title, (g.photos[2] ?? g.photos[0]).image) + gallery,
+    }[route]?.() ??
+    hero +
+      today +
+      about +
+      scene(scenes[0]) +
+      activities +
+      festivals +
+      scene(scenes[1]) +
+      seva +
+      trust +
+      scenes.slice(2).map(scene).join("") +
+      gallery +
+      reviews;
+
+  return {
+    title: (route ? raw.navigation[route] + " | " : "") + raw.identity.pageTitle,
+    description: raw.identity.description,
+    image: raw.homepage.slides[0].image,
+    icon: raw.identity.logo,
+    html: `<a class="skip" href="#main">Skip to content</a>${header}<main id="main">${main}</main>${footer}${dialogs}`,
+  };
+}

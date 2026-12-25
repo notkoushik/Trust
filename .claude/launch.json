@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ashram",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--env-file=.claude/preview.env", "server.js"],
+      "port": 5180
+    }
+  ]
+}
