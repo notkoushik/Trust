@@ -7,16 +7,11 @@ async function start() {
     const { admin } = await import("./admin.js");
     return admin(root);
   }
-  // The server normally sends the finished page; build it here if it did not
-  if (!root.childElementCount) {
-    const [{ page }, { complete }, res] = await Promise.all([
-      import("./page.js"),
-      import("./content.js"),
-      fetch("/api/site"),
-    ]);
-    const { title, html } = page(route, complete(await res.json()));
-    document.title = title;
-    root.innerHTML = html;
+  // The admin shows unpublished changes here, inside its own window
+  if (route === "preview") {
+    const { page } = await import("./page.js");
+    const { content, pictures, path } = parent.preview;
+    root.innerHTML = page(path.split(/[/#]/)[1], content, false, pictures).html;
   }
   site.start();
 }

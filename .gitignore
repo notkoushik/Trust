@@ -1,5 +1,7 @@
 node_modules/
 dist/
+built.json
 .review/
 static/
 previous-design/
+.vercel/

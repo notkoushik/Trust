@@ -5,168 +5,207 @@ const mix = (a, b, t) => a + (b - a) * t;
 // Visitors who ask for less motion get two still views instead of the walk
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const smooth = (t) => t * t * (3 - 2 * t);
-// How long the hero trails the scroll, in ms. A finger already moves smoothly,
-// so there the picture stays close under it.
-const trail = matchMedia("(pointer: coarse)").matches ? 45 : 95;
+// Keep native touch and trackpad scrolling. Only the camera needs damping
+// between the discrete steps of a mouse wheel.
+const touch = matchMedia("(pointer: coarse)");
+const phase = (p, start, end) => smooth(clamp((p - start) / (end - start)));
 
-// The scroll position, read once at the start of each step. Reading it again
-// after a style has changed would make the browser work everything out twice.
 let at = 0;
 const locate = () => (at = scrollY);
 addEventListener("scroll", locate, { passive: true });
 
-// Runs a job once the page is on screen, so that it never delays it
-const settled = (job) => requestAnimationFrame(() => setTimeout(job));
-
-// Scrolls at a walking pace, and hands control back the moment it is wanted
-function glide(to, duration) {
-  if (still.matches) return scrollTo({ top: to, behavior: "instant" });
-  const from = scrollY,
-    began = performance.now(),
-    stop = new AbortController();
-  for (const type of ["wheel", "touchstart", "keydown", "pointerdown"])
-    addEventListener(type, () => stop.abort(), {
-      passive: true,
-      signal: stop.signal,
-    });
-  requestAnimationFrame(function step(now) {
-    if (stop.signal.aborted) return;
-    const t = clamp((now - began) / duration);
-    scrollTo({ top: mix(from, to, smooth(t)), behavior: "instant" });
-    if (t < 1) requestAnimationFrame(step);
-    else stop.abort();
-  });
-}
-
-// The hero is a camera walking down a corridor. The sanctum sits ten units away
-// and each doorway sits closer, so nearer doorways sweep past first.
 function darshan() {
   const section = $(".darshan");
   if (!section) return;
   const view = $(".view"),
     sanctum = $(".sanctum"),
     art = $(".sanctum img"),
-    corridor = $(".corridor"),
     doors = $$(".door"),
     names = $$(".darshan h1 span"),
     enter = $(".enter"),
-    fading = [$(".mantra"), enter];
-  const depth = 10,
-    subject = 0.7054; // where the deity sits across the artwork
-  // Everything that needs a layout is read here once, never while scrolling
-  let box;
+    fading = [$(".mantra"), enter],
+    welcome = $$(".welcome > *");
+  const subject = Number(getComputedStyle(section).getPropertyValue("--focus"));
+  let box, shown, last, frame, glide;
+  let velocity = 0;
+
+  // Read the untransformed CSS geometry only on resize. Use fractional pixels
+  // so the opening can reach both edges even at non-integer zoom levels.
   function measure() {
     const w = view.clientWidth,
       h = view.clientHeight,
-      size = doors[0].dataset.size,
-      wide = doors[0].offsetWidth / size,
-      tall = doors[0].offsetHeight / size,
-      y = doors[0].offsetTop + doors[0].offsetHeight * 0.62,
-      portrait = h > w,
-      ratio = art.offsetWidth / art.offsetHeight,
-      floor = portrait ? Math.round(h * 0.52) : h; // where the artwork ends
+      opening = getComputedStyle(sanctum),
+      image = getComputedStyle(art),
+      portrait = matchMedia("(max-aspect-ratio: 1)").matches;
     box = {
       w,
-      h,
       walk: section.offsetHeight - h,
-      y,
-      wide,
-      tall,
-      floor,
-      ratio,
-      left: art.offsetLeft,
-      top: art.offsetTop,
-      base: art.offsetHeight,
-      restX: w * (portrait ? 0.5 : 0.74),
-      // large enough that the opening has passed the edges of the screen
-      grow: Math.max(
-        w / wide,
-        y / (tall * 0.62),
-        portrait ? 0 : (h - y) / (tall * 0.38),
-      ),
+      portrait,
+      floor: portrait ? h * 0.52 : h,
+      top: parseFloat(opening.top),
+      left: parseFloat(opening.left),
+      wide: parseFloat(opening.width),
+      tall: parseFloat(opening.height),
+      imageLeft: parseFloat(image.left),
+      ratio: parseFloat(image.width) / parseFloat(image.height),
     };
     locate();
+    reset();
+  }
+
+  // Open vertically first, then pan towards the final composition as the
+  // sides part. All layers, including the copy, reverse on the same timeline.
+  function draw(p) {
+    const { w, wide, tall, floor, portrait, ratio } = box;
+    const spread = phase(p, 0, 0.84);
+    const lift = phase(p, 0, 0.72);
+    const width = mix(wide, w, spread);
+    const height = mix(tall, floor, lift);
+    const sx = width / wide,
+      sy = height / tall;
+    const dx = -box.left * spread,
+      dy = -box.top * lift;
+    sanctum.style.transform = `translate(${dx}px,${dy}px) scale(${sx},${sy})`;
+
+    // Undo the opening's unequal scales on the image. Its aspect ratio stays
+    // constant and the deity stays centred on portrait screens.
+    const imageHeight = Math.max(height, width / ratio);
+    const imageWidth = imageHeight * ratio;
+    const focus = width / 2 + (portrait ? 0 : w * 0.24 * spread ** 2);
+    const left = clamp(focus - subject * imageWidth, width - imageWidth, 0);
+    const x = left / sx - box.imageLeft;
+    const y = (height - imageHeight) / (2 * sy);
+    const zoom = imageHeight / tall;
+    art.style.transform = `translate(${x}px,${y}px) scale(${zoom / sx},${zoom / sy})`;
+
+    // On desktop the painting covers the frames. On a phone the frames
+    // tuck behind it in sequence to clear the space below for the text.
+    const shift = dy + 0.62 * (height - tall);
+    doors.forEach((el, i) => {
+      // Once covered, restore the small layers. Otherwise scrolling back up
+      // can force the browser to redraw several screen-sized shadows at once.
+      if (!portrait && spread === 1) {
+        el.style.transform = "";
+        return;
+      }
+      const size = Number(el.dataset.size);
+      let depth = 1 + (size - 1) * spread * 1.4;
+      if (portrait) {
+        const start = 0.15 + i * 0.065;
+        depth = mix(1, 0.96 / size, phase(p, start, start + 0.35));
+      }
+      el.style.transform = `translateY(${shift}px) scale(${sx * depth},${sy * depth})`;
+    });
+
+    const leave = phase(p, 0, 0.2);
+    names.forEach((el, i) => {
+      el.style.opacity = 1 - leave;
+      el.style.transform = portrait
+        ? `translateY(${leave * 20}px)`
+        : `translateX(${(i ? 1 : -1) * leave * 4}vw)`;
+    });
+    const fade = phase(p, 0, 0.13);
+    fading.forEach((el) => (el.style.opacity = 1 - fade));
+    enter.style.visibility = fade === 1 ? "hidden" : "";
+    view.classList.toggle("arrived", p > 0.58);
+    welcome.forEach((el, i) => {
+      const reveal = phase(p, 0.58 + i * 0.045, 0.82 + i * 0.045);
+      el.style.opacity = reveal;
+      el.style.transform = `translateY(${(1 - reveal) * 24}px)`;
+      if (el.classList.contains("buttons") && el.inert !== (reveal < 0.2))
+        el.inert = reveal < 0.2;
+    });
+  }
+
+  const target = () =>
+    still.matches ? Number(at > box.walk * 0.4) : clamp(at / box.walk);
+  function reset() {
+    glide?.abort();
+    cancelAnimationFrame(frame);
+    frame = undefined;
+    velocity = 0;
     shown = target();
     draw(shown);
   }
-  // The camera eases after the scroll position, which turns the steps of a mouse
-  // wheel into one steady walk. The page itself always scrolls natively.
-  const target = () => clamp(at / box.walk);
-  let shown, last;
+
+  // A critically damped spring calculated in seconds, independent of refresh
+  // rate. Sleep as soon as the camera settles and skip it on direct input.
   function follow(now) {
+    frame = undefined;
     const goal = target();
-    shown += (goal - shown) * (1 - Math.exp(-Math.min(50, now - last) / trail));
+    const dt = clamp((now - last) / 1000, 0, 0.064);
     last = now;
-    if (still.matches || Math.abs(goal - shown) < 0.0005) shown = goal;
+    const rate = 32;
+    const offset = shown - goal;
+    const change = (velocity + rate * offset) * dt;
+    const decay = Math.exp(-rate * dt);
+    velocity = (velocity - rate * change) * decay;
+    shown = goal + (offset + change) * decay;
+    if (Math.abs(goal - shown) < 0.0001 && Math.abs(velocity) < 0.005) {
+      shown = goal;
+      velocity = 0;
+    } else frame = requestAnimationFrame(follow);
     draw(shown);
-    if (shown === goal) last = undefined;
-    else requestAnimationFrame(follow);
   }
-  // Scrolling during the arrival means the visitor is ready, so finish it. Once
-  // over it is cleared away, because finished animations still cost time.
-  settled(() => {
+  function wake() {
+    if (!box || glide || (frame === undefined && shown === target())) return;
+    if (touch.matches || still.matches || at > box.walk) return reset();
+    if (frame !== undefined) return;
+    last = performance.now();
+    frame = requestAnimationFrame(follow);
+  }
+
+  // The link plays the same timeline once. Any manual input takes over
+  // immediately, without a second easing pass or a competing scroll loop.
+  enter.onclick = (e) => {
+    e.preventDefault();
+    if (!box) measure();
+    if (still.matches) return scrollTo({ top: box.walk, behavior: "instant" });
+    reset();
+    const stop = new AbortController();
+    glide = stop;
+    stop.signal.onabort = () => (glide = undefined);
+    for (const type of ["wheel", "touchstart", "keydown", "pointerdown"])
+      addEventListener(type, () => stop.abort(), {
+        passive: true,
+        signal: stop.signal,
+      });
+    const from = shown,
+      began = performance.now();
+    requestAnimationFrame(function step(now) {
+      if (stop.signal.aborted) return;
+      const t = clamp((now - began) / 1950);
+      shown = mix(from, 1, t);
+      scrollTo({ top: box.walk * shown, behavior: "instant" });
+      draw(shown);
+      if (t < 1) requestAnimationFrame(step);
+      else stop.abort();
+    });
+  };
+
+  // Let the entrance finish promptly if the visitor starts scrolling early.
+  if (section.classList.contains("arriving")) {
     const arrival = section
       .getAnimations({ subtree: true })
       .filter((a) => a.effect.getTiming().iterations === 1);
-    const hurry = () => arrival.forEach((a) => a.updatePlaybackRate(6));
-    if (at) hurry();
+    const hurry = () => {
+      // A jump past the title should never leave closed doors over the art.
+      if (box && at >= box.walk * 0.2) {
+        arrival.forEach((a) => a.finish());
+      } else {
+        arrival.forEach((a) => a.updatePlaybackRate(6));
+      }
+    };
+    if (scrollY) hurry();
     else addEventListener("scroll", hurry, { once: true, passive: true });
     Promise.allSettled(arrival.map((a) => a.finished)).then(() => {
+      removeEventListener("scroll", hurry);
       section.classList.remove("arriving");
       $$(".leaf").forEach((leaf) => leaf.remove());
     });
-  });
-  function wake() {
-    if (!box || last !== undefined || shown === target()) return;
-    last = performance.now();
-    requestAnimationFrame(follow);
   }
-  function draw(p) {
-    const { w, h, y, wide, tall, floor, ratio } = box;
-    const t = still.matches ? Number(p > 0.4) : smooth(clamp(p / 0.78));
-    const scale = box.grow ** t;
-    const camera = depth - depth / scale;
-    doors.forEach((el) => {
-      const distance = depth / el.dataset.size - camera;
-      el.style.visibility = distance > 0.2 ? "" : "hidden";
-      if (distance > 0.2)
-        el.style.transform = `scale(${depth / distance / el.dataset.size})`;
-    });
-    // The opening on screen, then the artwork sized to fill exactly that
-    const top = Math.max(0, y - tall * 0.62 * scale),
-      left = Math.max(0, w / 2 - (wide / 2) * scale),
-      right = w - left,
-      bottom = Math.min(
-        y + tall * 0.38 * scale,
-        mix(y + tall * 0.38, floor, t),
-      );
-    const height = Math.max(bottom - top, (right - left) / ratio),
-      width = height * ratio;
-    const x = clamp(
-      mix(w / 2, box.restX, t),
-      right - width * (1 - subject),
-      left + width * subject,
-    );
-    sanctum.style.clipPath = `inset(${top}px ${left}px ${h - bottom}px)`;
-    art.style.transform = `translate(${x - width * subject - box.left}px,${top - (height - bottom + top) / 2 - box.top}px) scale(${height / box.base})`;
-    corridor.style.opacity = 1 - clamp((t - 0.7) / 0.3);
-    const leave = clamp(t / 0.3);
-    names.forEach((el, i) => {
-      el.style.opacity = 1 - leave;
-      el.style.transform = `translateX(${(i ? 1 : -1) * leave * 9}vw)`;
-    });
-    fading.forEach((el) => (el.style.opacity = 1 - clamp(leave * 2)));
-    enter.style.visibility = leave > 0.5 ? "hidden" : "";
-    view.classList.toggle("arrived", p > (still.matches ? 0.4 : 0.68));
-  }
-  enter.onclick = (e) => {
-    e.preventDefault();
-    glide(box.walk, 2600);
-  };
-  // This first runs once the browser has laid the page out, so it never holds up
-  // the first paint. Window resize will not do: phones send that whenever the
-  // address bar slides away.
   new ResizeObserver(measure).observe(view);
+  still.addEventListener("change", () => box && reset());
   addEventListener("scroll", wake, { passive: true });
 }
 
@@ -174,19 +213,26 @@ function header() {
   const bar = $(".top"),
     toggle = $(".toggle");
   const walk = $(".darshan");
-  let last = 0,
+  let pivot = 0,
+    away = false,
     edge = 120;
   if (walk)
     new ResizeObserver(() => {
-      edge = (walk.offsetHeight - $(".view").offsetHeight) * 0.68;
+      edge = (walk.offsetHeight - $(".view").offsetHeight) * 0.48;
       locate();
       update();
     }).observe(walk);
   function update() {
     bar.classList.toggle("solid", at > edge);
-    if (Math.abs(at - last) > 6) {
-      bar.classList.toggle("away", at > last && at > 200);
-      last = at;
+    // Ignore tiny direction changes while the finger or wheel settles.
+    pivot = away ? Math.max(pivot, at) : Math.min(pivot, at);
+    const hide = away
+      ? at > 100 && at > pivot - 28
+      : at > 200 && at > pivot + 44;
+    if (hide !== away) {
+      away = hide;
+      pivot = at;
+      bar.classList.toggle("away", away);
     }
   }
   function menu(open) {

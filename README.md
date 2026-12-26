@@ -1,36 +1,42 @@
 # Sri Lalitha Maheshwari Ashram
 
-Use Node.js 26 with npm. Run `npm ci` and `npm run dev` to build and serve at http://localhost:5173. After source changes, rebuild with `npm run build` and restart with `npm start`. The site needs the Node server for public content and administration.
+Use Node.js 22 or later with npm. Run `npm ci` and `npm run dev` to build and serve at http://localhost:5173. After source changes, rebuild with `npm run build` and restart with `npm start`.
+
+## Setting up the admin on Vercel
+
+The website works without these steps. `/admin` lists whatever is still missing.
+
+1. In the Vercel project open Storage, then Create Storage, then Blob. Choose **Private** access and connect it to the project. This cannot be changed later, and a public store will not work.
+2. In Settings, Environment Variables, add `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Use a unique password of at least 12 characters.
+3. Redeploy, then sign in at `/admin`.
+
+These two settings are also the way back in. If that password is forgotten, change `ADMIN_PASSWORD` in Vercel and redeploy.
 
 ## Managing the site
 
-1. Open http://localhost:5173/admin. On first startup the server writes a random password in `.ashram-site/initial-password.txt` under the server user's home directory.
-2. In Password settings, change it to a unique password of at least 12 characters. Changing it removes the initial password file and ends other sessions.
-3. Edit any section. Use Replace image to upload or Choose existing to reuse a picture. The first homepage slide is the picture in the temple doorway, the second opens Spiritual Activities and the third opens Seva. They work best as wide artwork around 2.35 to 1 with the main subject about 70% of the way across. The founder portrait is printed in one warm ink automatically, so upload a normal colour photo.
-4. Publish changes, then refresh the public site. Unsaved text remains in the tab. Uploads are stored immediately and can be reused. Removing an item from a page leaves its file in the library. Only upload images suitable for public access.
-5. Enter event dates in local Indian time. Past dates are hidden from the public calendar. Remove all reviews or festivals to hide those sections.
-6. Until something is published for the first time, the site shows the text in `content.js`. After that, saved text always wins and new fields fall back to `content.js`.
+- Everything a visitor reads or sees can be changed in `/admin`: text, photos, events, reviews, contact details, menu words, and which parts of the home page show.
+- Nothing is public until Publish is pressed. Preview shows unpublished changes at phone, tablet and computer size. Unpublished work is kept on the device it was typed on.
+- Tap a photo to mark the spot that stays in view when it is cropped. Main pictures work best at 2000 pixels wide or more. Photographs there get a soft wash of light behind the words.
+- Uploading stores a photo at once, even before publishing, and anyone with its address can open it. Only upload photos that may be public.
+- Enter event dates in Indian time. An event leaves the website after its date. Remove all reviews or festivals to hide those parts.
+- Every publish is kept under Earlier versions and can be brought back. A photo deleted from the library cannot.
+- Under People & password, others can be given their own sign-in. Everyone there has full access.
+- Until something is published for the first time, the site shows the text in `content.js`. After that, saved text wins and new fields fall back to `content.js`.
 
-## How the pages are built
+## How it works
 
-- `page.js` builds the HTML and `render.js` puts it into the built `index.html`. The server sends finished pages, and the browser only builds them if the server did not.
-- `build.js` runs after Vite and uses `pictures.js` to make each picture in several sizes, listed in `dist/pictures.json`, so phones download small copies. The server does the same for every upload. Keep originals large; the build does the shrinking.
-- `site.js` runs the doorway walk, header, dialogs and gallery. `style.css` holds the whole public design, with the colours at the top.
-- `flow.css` holds all movement: things open, light up or are drawn. Remove its link from `index.html` and the site is complete but still. Visitors whose device asks for reduced motion get the still version automatically.
-- `admin.js` and `admin.css` are the editor. `content.js` holds the starting text and the validation.
+- `app.js` is the website and the admin's requests. `api/index.js` runs it on Vercel and `server.js` runs it anywhere else.
+- `store.js` keeps the saved text, earlier versions, photos and sign-ins: in the private Blob store on Vercel, in a folder on disk elsewhere. `people.js` handles sign-ins.
+- `page.js` builds the public pages and `render.js` puts them into the built template. Vercel keeps finished pages close to visitors and clears them on every publish.
+- `build.js` runs after Vite. It makes each picture in several sizes, trims the typefaces to the letters in use, and writes `built.json`. If new text needs other letters, `render.js` uses the complete typeface. Uploads get the same sizes from `pictures.js`, named as described in `sizes.js`.
+- `site.js` runs the doorway walk, header, dialogs and gallery. `style.css` holds the public design, with the colours at the top. `flow.css` holds all movement.
+- `admin.js` and `admin.css` are the admin. `content.js` holds the starting text and the validation.
 - `public-site.js`, `slides.js` and `motion.css` are no longer used.
-
-## Publishing on Vercel
-
-- `vercel.json` holds every setting. Import the repository root `/` in Vercel and leave the settings as they are.
-- Vercel runs `npm run build:static`, which writes the four public pages as finished files in `static/` and trims the typefaces to the letters the pages use. Each push to the main branch publishes again.
-- Vercel cannot keep the SQLite database or uploaded images, so there is no `/admin` there. Edit the text in `content.js`, add pictures to `public/`, then push. Past events drop off at the next publish.
-- To let the trust edit the site themselves, run `server.js` on a host with a persistent disk, as described below.
 
 ## Operations
 
-- The server defaults to loopback on port 5173. Use HOST and PORT to configure it. For public hosting use HTTPS with a reverse proxy preserving the original Host header. Use one persistent Node instance. Keep the data directory private and outside the web root.
-- Set ASHRAM_DATA to an absolute persistent folder or keep the default user directory above. Back up the entire folder including the SQLite database and images with the service stopped. The database contains the password hash. A fresh data folder starts with seed content and a new password.
-- Run `npm test` with Chrome installed to exercise the public pages and admin in a separate temporary data directory on port 5198.
-- Donations go through the trust's listed email and phone. The temple and devotional banners are illustrations. Review the trust's contact details, registrations, permission for testimonials and photographs, and event information before public launch.
-
+- Vercel's free plan includes 2,000 storage writes a month. A photo uses up to five and a publish uses three, so that is roughly 400 photos a month. Its terms limit it to personal or non-commercial use.
+- Wrong passwords are held off after eight attempts in ten minutes, counted separately by each running copy of the site. For more, add a rate limit on `/api/login` in Vercel's Firewall.
+- Elsewhere, `server.js` listens on port 5173 for this computer only. Set `HOST`, `PORT`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ASHRAM_DATA` to configure it, put HTTPS in front, run one copy, and back up the data folder. Without `ADMIN_PASSWORD` it writes a first sign-in to `sign-in.txt` in that folder, which is `.ashram-site` in the user's home by default.
+- Run `npm test` with Chrome installed. It uses temporary data and ports 5197 to 5199. `test-store.mjs` stands in for the Blob store.
+- Donations go through the trust's listed email and phone. The temple and devotional banners are illustrations. Review contact details, registrations, permission for testimonials and photographs, and event information before public launch.

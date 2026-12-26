@@ -9,17 +9,9 @@ import {
   Phone,
   X,
 } from "lucide";
-import { escape } from "./utils.js";
+import { describe } from "./sizes.js";
+import { escape, icon } from "./utils.js";
 
-const icon = (node) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${node
-    .map(
-      ([tag, attrs]) =>
-        `<${tag} ${Object.entries(attrs)
-          .map(([k, v]) => `${k}="${v}"`)
-          .join(" ")}/>`,
-    )
-    .join("")}</svg>`;
 const link = (url, text, symbol = ArrowRight) =>
   `<a class="link" href="${url}">${text}${icon(symbol)}</a>`;
 const heading = (s) => `<p class="label">${s.label}</p><h2>${s.title}</h2>`;
@@ -73,9 +65,15 @@ function muggulu(rows, columns) {
 }
 const threshold = muggulu(3, 20);
 
+// The site's own paintings leave a calm side for the words. Any other picture
+// gets a soft wash of light behind them.
+const paintings = ["/devotion.webp", "/slide0.webp", "/slide1.webp"];
+const wash = ({ image }) => (paintings.includes(image) ? "" : " wash");
+// A focus point is stored as "71 50": percent across, then percent down
+const point = (focus) => (focus || "50 50").split(" ").map(Number);
+
 // `arriving` plays the opening of the sanctum doors, on a first visit only.
-// `pictures` lists the smaller copies of each picture. Without it, as in the
-// browser fallback, the originals are used.
+// `pictures` lists the copies the build made of the site's own pictures.
 export function page(route, raw, arriving = false, pictures = {}) {
   const data = JSON.parse(JSON.stringify(raw), (k, v) =>
     typeof v === "string" ? escape(v) : v,
@@ -94,22 +92,28 @@ export function page(route, raw, arriving = false, pictures = {}) {
     visit: v,
     contact: c,
     donations: d,
+    sections,
   } = data;
+  const on = (name) => sections[name] === "on";
   // `sizes` says how wide the picture is shown, so the browser picks a copy
+  // and `focus` is the point, across and down, that stays in view when cropped
   const photo = (
-    { image, alt },
+    { image, alt, focus },
     sizes,
     load = 'loading="lazy" decoding="async"',
   ) => {
-    const made = pictures[image];
+    const made = describe(image, pictures);
     const copies = made
       ? `srcset="${made.files.map(([path, w]) => `${path} ${w}w`).join(", ")}" sizes="${sizes}" width="${made.width}" height="${made.height}"`
       : "";
-    return `<img ${copies} src="${image}" alt="${alt}" ${load}>`;
+    const keep = focus ? `style="object-position:${point(focus).join("% ")}%"` : "";
+    return `<img ${copies} src="${image}" alt="${alt}" ${keep} ${load}>`;
   };
-  const small = (image) => pictures[image]?.files[0][0] ?? image;
-  const shape = ({ image }) =>
-    pictures[image] ? pictures[image].width / pictures[image].height : 1;
+  const small = (image) => describe(image, pictures)?.files[0][0] ?? image;
+  const shape = ({ image }) => {
+    const { width, height } = describe(image, pictures) ?? { width: 1, height: 1 };
+    return width / height;
+  };
   const tel = "tel:" + c.phone.replace(/[^+0-9]/g, "");
   const mail = "mailto:" + c.email;
   const donate = (text, style = "") =>
@@ -121,7 +125,7 @@ export function page(route, raw, arriving = false, pictures = {}) {
     ["trust", "/#trust"],
     ["gallery", "/gallery"],
     ["visit", "/visit"],
-  ];
+  ].filter(([key]) => sections[key] !== "off" || key === "gallery");
 
   const header = `<header class="top"><a class="brand" href="/" aria-label="${n.home}"><img src="${small(id.logo)}" alt="" width="56" height="56"><span>${id.name}<small>${id.suffix}</small></span></a>
 <nav id="menu" aria-label="Main">${nav.map(([key, path]) => `<a href="${path}"${key === route ? ' aria-current="page"' : ""}>${n[key]}</a>`).join("")}<span class="menu-foot" lang="te">${id.telugu}</span></nav>
@@ -131,11 +135,11 @@ ${donate(n.donate)}<button class="toggle" aria-controls="menu" aria-expanded="fa
   const [first, ...rest] = slide.title.split("\n");
   const scene = (item) =>
     item
-      ? `<section class="scene">${photo(item, "(max-width: 800px) 235vw, 108vw")}<div><h2>${item.title}</h2><p>${item.description}</p></div></section>`
+      ? `<section class="scene${wash(item)}">${photo(item, "(max-width: 800px) 235vw, 108vw")}<div><h2>${item.title}</h2><p>${item.description}</p></div></section>`
       : "";
-  const hero = `<section class="darshan${arriving ? " arriving" : ""}" id="home"><div class="view">
+  const hero = `<section class="darshan${arriving ? " arriving" : ""}${wash(slide)}" id="home" style="--ratio:${Number(shape(slide).toFixed(4))};--focus:${point(slide.focus)[0] / 100}"><div class="view">
 <div class="corridor" aria-hidden="true">${doors}</div>
-<div class="sanctum">${photo(slide, "(max-aspect-ratio: 1) 122vh, 235vh", 'fetchpriority="high"')}${arriving ? '<i class="leaf"></i><i class="leaf"></i>' : ""}</div>
+<div class="sanctum">${photo(slide, "(max-aspect-ratio: 1) 122vh, max(100vw, 235vh)", 'fetchpriority="high"')}${arriving ? '<i class="leaf"></i><i class="leaf"></i>' : ""}</div>
 <p class="mantra" lang="te">${id.mantra}</p>
 <h1><span>${first}</span> <span>${rest.join("\n")}</span></h1>
 <a class="enter" href="#welcome">${h.explore}${icon(ArrowDown)}</a>
@@ -146,9 +150,10 @@ ${donate(n.donate)}<button class="toggle" aria-controls="menu" aria-expanded="fa
   const today = `<nav class="today" aria-label="Visitor information">${[
     ["/#contact", q.hours, `<span data-hours="${c.hours}">${c.hours}</span>`],
     ["/programmes", q.activities, q.activitiesText],
-    ["/#seva", q.seva, q.sevaText],
+    on("seva") && ["/#seva", q.seva, q.sevaText],
     ["/visit", q.directions, q.location],
   ]
+    .filter(Boolean)
     .map(
       ([url, title, text]) =>
         `<a href="${url}"><b>${title}</b><span>${text}</span></a>`,
@@ -159,7 +164,7 @@ ${donate(n.donate)}<button class="toggle" aria-controls="menu" aria-expanded="fa
   const about = `<section class="block about" id="about">
 <blockquote style="--n:${words.length}">${words.map((word, i) => `<span style="--i:${i}">${word}</span>`).join(" ")}</blockquote>
 <figure><div class="frame"><span>${photo(f, "(max-width: 800px) 86vw, 36vw")}</span></div><figcaption><b>${f.name}</b>${f.role}</figcaption></figure>
-<div class="prose">${heading(f)}<p>${f.description}</p>${link("#activities", f.link, ArrowDown)}</div></section>`;
+<div class="prose">${heading(f)}<p>${f.description}</p>${on("activities") ? link("#activities", f.link, ArrowDown) : link("/programmes", f.link)}</div></section>`;
 
   const activities = `<section class="block worship" id="activities">${heading(p)}
 <ul class="rows">${p.activities.map((a) => `<li><h3>${a.title}</h3><p>${a.description}</p></li>`).join("")}</ul>
@@ -167,13 +172,13 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
 
   const festivals = p.festivals.length
     ? `<section class="block year"><div><h2>${p.festivalsTitle}</h2><p>${p.festivalsNote}</p></div>
-<ul>${p.festivals.map((a) => `<li><span lang="te">${a.telugu}</span><h3>${a.title}</h3><b>${a.season}</b><p>${a.description}</p></li>`).join("")}</ul></section>`
+<ul>${p.festivals.map((a) => `<li>${a.telugu && `<span lang="te">${a.telugu}</span>`}<h3>${a.title}</h3>${a.season && `<b>${a.season}</b>`}<p>${a.description}</p></li>`).join("")}</ul></section>`
     : "";
 
   const seva = `<section class="seva" id="seva"><div class="block">
 <div class="seva-head">${heading(s)}${donate(s.link, "gold")}</div>
 <ul>${s.services.map((a) => `<li><h3>${a.title}</h3><p>${a.description}</p></li>`).join("")}</ul>
-<div class="photos">${s.photos.map((a) => `<figure>${photo(a, "(max-width: 800px) 110vw, 42vw")}<figcaption>${a.alt}</figcaption></figure>`).join("")}</div></div></section>`;
+<div class="photos">${s.photos.map((a) => `<figure>${photo(a, "(max-width: 800px) 110vw, 42vw")}${a.alt && `<figcaption>${a.alt}</figcaption>`}</figure>`).join("")}</div></div></section>`;
 
   const trust = `<section class="trust" id="trust"><div class="block">
 <div class="seal">${photo({ image: t.image, alt: "" }, "(max-width: 800px) 230px, 370px")}<p lang="te">${id.motto}</p></div>
@@ -181,12 +186,12 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
 <dl>${t.registrations.map((a) => `<div><dt>${a.title}</dt><dd>${a.description}</dd></div>`).join("")}</dl>${donate(t.link)}</div></div></section>`;
 
   const thumbs = g.photos
-    .map((a) => {
+    .map((a, i) => {
       const wide = (height) => Math.round(height * shape(a)) + "px";
       const sizes = route
         ? "(max-width: 700px) 46vw, 31vw"
         : `(max-width: 900px) min(86vw, ${wide(270)}), ${wide(430)}`;
-      return `<button class="thumb" data-photo>${photo(a, sizes)}</button>`;
+      return `<button class="thumb" data-photo>${photo({ ...a, alt: a.alt || `${g.title}, ${i + 1}` }, sizes)}</button>`;
     })
     .join("");
   const gallery = route
@@ -196,7 +201,7 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
 <div class="strip" tabindex="0" role="group" aria-label="${g.title}">${thumbs}</div><div class="block">${link("/gallery", g.link)}</div></section>`;
 
   const reviews = r.reviews.length
-    ? `<section class="voices" id="reviews"><div class="block"><h2>${r.title}</h2><ul>${r.reviews.map((a) => `<li><blockquote>${a.quote}</blockquote><b>${a.name}</b><span>${a.location}</span></li>`).join("")}</ul></div></section>`
+    ? `<section class="voices" id="reviews"><div class="block"><h2>${r.title}</h2><ul>${r.reviews.map((a) => `<li><blockquote>${a.quote}</blockquote><b>${a.name}</b>${a.location && `<span>${a.location}</span>`}</li>`).join("")}</ul></div></section>`
     : "";
 
   const footer = `<footer id="contact"><div class="block">${threshold}<div class="visit">${heading(c)}<p class="hours">${c.hours}</p><p>${c.days}. ${c.note}</p></div>
@@ -210,8 +215,8 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
   const dialogs = `<dialog id="give" aria-label="${d.title}">${close}<img src="${small(id.logo)}" alt=""><h2>${d.title}</h2><p>${d.description}</p><a class="pill" href="${tel}">${icon(Phone)}${c.phone}</a>${link(mail + "?subject=Donation%20enquiry", d.emailLabel, Mail)}</dialog>
 <dialog id="viewer" aria-label="${g.title}">${close}<img alt=""><div><button data-turn="-1" aria-label="Previous photo">${icon(ArrowLeft)}</button><span aria-live="polite"></span><button data-turn="1" aria-label="Next photo">${icon(ArrowRight)}</button></div></dialog>`;
 
-  const banner = (title, image, text = "") =>
-    `<section class="banner"><div><p class="label"><a href="/">${n.home}</a></p><h1>${title}</h1>${text && `<p>${text}</p>`}</div><div class="frame">${photo({ image, alt: "" }, "(max-width: 800px) 150vw, 80vw", "")}</div></section>`;
+  const banner = (title, { image, focus }) =>
+    `<section class="banner"><div><p class="label"><a href="/">${n.home}</a></p><h1>${title}</h1></div><div class="frame">${photo({ image, focus, alt: "" }, "(max-width: 800px) 150vw, 80vw", "")}</div></section>`;
 
   const now = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Kolkata",
@@ -226,7 +231,7 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
     });
   const events = `<section class="block events"><h2>${p.eventsTitle}</h2>${
     upcoming.length
-      ? `<ul class="rows">${upcoming.map((e) => `<li><div><time datetime="${e.date}">${date(e.date)}</time><h3>${e.title}</h3></div><p><b>${e.time}, ${e.location}</b>${e.description}</p></li>`).join("")}</ul>`
+      ? `<ul class="rows">${upcoming.map((e) => `<li><div><time datetime="${e.date}">${date(e.date)}</time><h3>${e.title}</h3></div><p>${e.time || e.location ? `<b>${[e.time, e.location].filter(Boolean).join(", ")}</b>` : ""}${e.description}</p></li>`).join("")}</ul>`
       : `<p class="lead">${p.empty}</p>${link(tel, p.call, Phone)}`
   }</section>`;
 
@@ -236,22 +241,26 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
   const main =
     {
       programmes: () =>
-        banner(n.programmes, p.image) + events + activities + festivals,
-      visit: () => banner(v.title, v.image) + guide,
-      gallery: () => banner(g.title, (g.photos[2] ?? g.photos[0]).image) + gallery,
+        banner(n.programmes, p) + events + activities + festivals,
+      visit: () => banner(v.title, v) + guide,
+      gallery: () => banner(g.title, g) + gallery,
     }[route]?.() ??
-    hero +
-      today +
-      about +
-      scene(scenes[0]) +
-      activities +
-      festivals +
-      scene(scenes[1]) +
-      seva +
-      trust +
-      scenes.slice(2).map(scene).join("") +
-      gallery +
-      reviews;
+    [
+      hero,
+      on("hours") && today,
+      on("about") && about,
+      scene(scenes[0]),
+      on("activities") && activities,
+      on("festivals") && festivals,
+      scene(scenes[1]),
+      on("seva") && seva,
+      on("trust") && trust,
+      ...scenes.slice(2).map(scene),
+      on("gallery") && gallery,
+      on("reviews") && reviews,
+    ]
+      .filter(Boolean)
+      .join("");
 
   return {
     title: (route ? raw.navigation[route] + " | " : "") + raw.identity.pageTitle,

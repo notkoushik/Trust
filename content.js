@@ -6,6 +6,17 @@ export const eventTemplate = {
   description: "",
 };
 export const defaults = {
+  // Parts of the home page that can be switched off
+  sections: {
+    hours: "on",
+    about: "on",
+    activities: "on",
+    festivals: "on",
+    seva: "on",
+    trust: "on",
+    gallery: "on",
+    reviews: "on",
+  },
   identity: {
     name: "Sri Lalitha Maheshwari",
     suffix: "Ashram",
@@ -34,6 +45,7 @@ export const defaults = {
     slides: [
       {
         image: "/devotion.webp",
+        focus: "71 50",
         alt: "Sri Lalitha Maheshwari Devi seated on a lotus",
         title: "Sri Lalitha\nMaheshwari Ashram",
         description:
@@ -41,6 +53,7 @@ export const defaults = {
       },
       {
         image: "/slide0.webp",
+        focus: "81 50",
         alt: "A traditional deepam surrounded by lotus blossoms",
         title: "The Light\nof Devotion",
         description:
@@ -48,6 +61,7 @@ export const defaults = {
       },
       {
         image: "/slide1.webp",
+        focus: "81 50",
         alt: "Illustration of a temple beside a sacred lake at dawn",
         title: "The Path\nof Selfless Service",
         description:
@@ -78,6 +92,7 @@ export const defaults = {
   },
   programmes: {
     image: "/slide0.webp",
+    focus: "78 50",
     label: "Life at the Ashram",
     title: "Spiritual Activities",
     link: "View programmes & events",
@@ -202,6 +217,8 @@ export const defaults = {
     ],
   },
   gallery: {
+    image: "/gallery-8.jpg",
+    focus: "78 50",
     label: "Photo gallery",
     title: "Moments at the Ashram",
     link: "View All Photos",
@@ -244,6 +261,7 @@ export const defaults = {
   },
   visit: {
     image: "/slide1.webp",
+    focus: "78 50",
     label: "Visitor guide",
     title: "Plan Your Visit",
     description:
@@ -296,6 +314,11 @@ export const template = (group, key) =>
   key === "events" ? eventTemplate : defaults[group][key][0];
 export const optional = (key) =>
   ["events", "reviews", "festivals"].includes(key);
+// Details that may be left empty. The page leaves out the line they would fill.
+export const blank = (group, key) =>
+  ["alt", "focus", "time", "location", "season", "festivalsNote"].includes(
+    key,
+  ) || group + key === "programmestelugu";
 // Version 1 means nothing has been published from the admin yet, so the site
 // shows the shipped text. After that, saved text wins and only gaps are filled.
 export function complete({ version, content }) {
@@ -307,23 +330,35 @@ export function complete({ version, content }) {
     ]),
   );
 }
+const forms = {
+  image: /^\/(uploads\/)?[a-z0-9-]+\.(jpg|webp|svg)$/,
+  focus: /^\d{1,3} \d{1,3}$/,
+  mapUrl: /^https:\/\/[^\s]+$/,
+  email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/,
+  phone: /^\+?[\d ()-]{7,24}$/,
+  date: /^\d{4}-\d{2}-\d{2}$/,
+};
+forms.logo = forms.image;
+// Throws at the first problem. `at` is the path to it, so the admin can open
+// the right field.
 export function validate(content) {
+  const fail = (...at) => {
+    const [group, ...rest] = at;
+    throw Object.assign(Error(`Please check ${group} / ${rest.join(" / ")}`), {
+      at,
+    });
+  };
   for (const [group, fields] of Object.entries(defaults)) {
-    const check = (value, key) => {
-      const fail = () => {
-        throw Error("Please check " + group + " / " + key);
-      };
-      if (typeof value !== "string" || !value.trim() || value.length > 5000)
-        fail();
+    const check = (value, key, ...at) => {
+      if ((value === undefined || value === "") && blank(group, key)) return;
       if (
-        ["image", "logo"].includes(key) &&
-        !/^\/(uploads\/)?[a-z0-9-]+\.(jpg|webp|svg)$/.test(value)
+        typeof value !== "string" ||
+        !value.trim() ||
+        value.length > 5000 ||
+        (forms[key] && !forms[key].test(value)) ||
+        (group === "sections" && !["on", "off"].includes(value))
       )
-        fail();
-      if (key === "mapUrl" && !/^https:\/\/[^\s]+$/.test(value)) fail();
-      if (key === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) fail();
-      if (key === "phone" && !/^\+?[\d ()-]{7,24}$/.test(value)) fail();
-      if (key === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(value)) fail();
+        fail(group, ...at, key);
     };
     for (const [key, sample] of Object.entries(fields)) {
       const v = content?.[group]?.[key];
@@ -334,10 +369,12 @@ export function validate(content) {
           (!optional(key) && !v.length) ||
           v.length > 200
         )
-          throw Error("Please check " + key);
-        for (const item of v)
+          fail(group, key);
+        v.forEach((item, i) => {
           for (const name of Object.keys(template(group, key)))
-            check(item?.[name], name);
+            check(item?.[name], name, key, i);
+          check(item?.focus, "focus", key, i);
+        });
       }
     }
   }

@@ -163,7 +163,7 @@ p {
 .pill.ghost {
   background: none;
   color: var(--sanctum);
-  box-shadow: inset 0 0 0 1.5px #2a060866;
+  border: 1.5px solid #2a060866;
 }
 .pill.ghost:hover {
   background: var(--sanctum);
@@ -207,6 +207,7 @@ p {
   align-items: center;
   gap: 28px;
   padding: 16px var(--gutter);
+  border-bottom: 1px solid transparent;
   color: #fff;
   transition:
     transform 0.5s var(--ease),
@@ -216,7 +217,7 @@ p {
 .top.solid {
   background: #fff;
   color: var(--ink);
-  box-shadow: 0 1px var(--rule);
+  border-bottom-color: var(--rule);
 }
 .top.away:not(:focus-within):not(.open) {
   transform: translateY(-100%);
@@ -320,12 +321,6 @@ p {
       24px repeat-y,
     radial-gradient(circle, #ffe0a0 1.6px, #ff9d3d80 2.6px, #0000 6px) 100%
       0/14px 24px repeat-y;
-  animation: flicker 3.4s ease-in-out infinite;
-}
-@keyframes flicker {
-  50% {
-    opacity: 0.72;
-  }
 }
 /* Mango-leaf thoranam on the lintel */
 .door:nth-child(3)::after {
@@ -338,26 +333,34 @@ p {
 }
 .sanctum {
   position: absolute;
-  inset: 0;
+  top: calc(var(--y0) - var(--dh) * 0.62);
+  left: calc(50% - var(--dw) / 2);
+  width: var(--dw);
+  height: var(--dh);
+  overflow: hidden;
+  transform-origin: 0 0;
   background: var(--blush);
-  clip-path: inset(
-    calc(var(--y0) - var(--dh) * 0.62) calc(50% - var(--dw) / 2)
-      calc(100% - var(--y0) - var(--dh) * 0.38)
-  );
 }
 .sanctum img {
   position: absolute;
   max-width: none;
   height: var(--dh);
-  width: calc(var(--dh) * 2.3455);
+  width: max(var(--dw), var(--dh) * var(--ratio));
   object-fit: cover;
-  left: calc(50% - var(--dh) * 2.3455 * 0.7054);
-  top: calc(var(--y0) - var(--dh) * 0.62);
+  /* The focus of the artwork sits in the middle, as far as its edges allow */
+  left: clamp(
+    var(--dw) - max(var(--dw), var(--dh) * var(--ratio)),
+    50% - max(var(--dw), var(--dh) * var(--ratio)) * var(--focus),
+    0px
+  );
+  top: 0;
   transform-origin: 0 0;
 }
 .darshan h1 {
   position: absolute;
-  inset: calc(var(--y0) - 1.3em) var(--gutter) auto;
+  /* Moves outwards on very wide screens, clear of the outer doorway */
+  inset: calc(var(--y0) - 1.3em)
+    max(20px, min(var(--gutter), 50vw - var(--dw) * 0.71 - 5.4em)) auto;
   display: flex;
   justify-content: space-between;
   font-size: clamp(36px, 4.6vw, 96px);
@@ -386,14 +389,6 @@ p {
   padding: 10px 0;
   box-shadow: inset 0 -1.5px;
 }
-.enter svg {
-  animation: nudge 2.4s var(--ease) infinite;
-}
-@keyframes nudge {
-  50% {
-    transform: translateY(5px);
-  }
-}
 .welcome {
   position: absolute;
   inset: 0 auto 4svh var(--gutter);
@@ -401,20 +396,10 @@ p {
   height: fit-content;
   margin-block: auto;
   color: var(--sanctum);
-}
-.welcome {
   visibility: hidden;
-  opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity 0.7s,
-    transform 0.9s var(--ease),
-    visibility 0.7s;
 }
 .arrived .welcome {
   visibility: visible;
-  opacity: 1;
-  transform: none;
 }
 .telugu {
   font: clamp(25px, 2.5vw, 42px)/1.45 var(--serif);
@@ -440,7 +425,7 @@ p {
 }
 
 /* Leaves room for focus rings where a section is drawn on its own */
-main > *,
+main > :not(.scene),
 footer {
   overflow-clip-margin: 24px;
 }
@@ -559,7 +544,7 @@ figcaption b {
   display: flex;
   align-items: center;
   min-height: min(92svh, 46vw);
-  overflow: hidden;
+  overflow: clip;
   background: #fbe3d2;
 }
 .scene img {
@@ -568,12 +553,36 @@ figcaption b {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 80% 50%;
+}
+/* Keeps the words readable over a photograph */
+@media (min-width: 801px) {
+  .scene.wash::after,
+  .wash .sanctum::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #fff3eef5 34%, #fff3ee00 72%);
+  }
+}
+.wash .sanctum::after {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.wash .arrived .sanctum::after {
+  opacity: 1;
+}
+/* There the words sit below the picture */
+@media (max-aspect-ratio: 1) {
+  .wash .sanctum::after {
+    display: none;
+  }
 }
 .scene div {
   position: relative;
-  padding: 60px var(--gutter);
-  width: min(54%, 860px);
+  z-index: 1;
+  margin-left: var(--gutter);
+  padding-block: 60px;
+  width: calc(min(54%, 860px) - 2 * clamp(20px, 5vw, 80px));
 }
 .scene h2 {
   font-size: clamp(44px, 6.6vw, 112px);
@@ -817,7 +826,7 @@ dialog button {
   height: 54px;
   border-radius: 50%;
   color: var(--sindoor);
-  box-shadow: inset 0 0 0 1.5px;
+  border: 1.5px solid currentColor;
   transition:
     background-color 0.3s,
     color 0.3s;
@@ -1009,7 +1018,6 @@ footer h3 + p:has(> a) {
 .banner img {
   aspect-ratio: 4/3;
   object-fit: cover;
-  object-position: 78% 50%;
 }
 .events .lead {
   margin-top: 28px;
@@ -1171,7 +1179,7 @@ dialog .close {
   .top.open {
     color: #fff;
     background: none;
-    box-shadow: none;
+    border-bottom-color: transparent;
   }
   .top.open nav {
     visibility: visible;
@@ -1268,10 +1276,10 @@ dialog .close {
     position: static;
     height: auto;
     aspect-ratio: 1.05;
-    object-position: 84% 50%;
   }
   .scene div {
     width: 100%;
+    margin: 0;
     padding: 34px var(--gutter) 52px;
   }
   .seva .block,
@@ -1381,12 +1389,7 @@ dialog .close {
     --y0: calc(84px + var(--dh) * 0.9);
     background: linear-gradient(#30080a, #160203);
   }
-  /* On phones each doorway is drawn once and then only enlarged, and the wide
-     glows are left out */
-  .door,
-  .sanctum img {
-    will-change: transform;
-  }
+  /* Keep the glow close to the frame on phones. */
   .door {
     box-shadow: 0 0 0 1px #f3b14a4d;
   }
@@ -1436,7 +1439,30 @@ dialog .close {
   }
   .welcome .ghost {
     color: #fff;
-    box-shadow: inset 0 0 0 1.5px #ffffff80;
+    border-color: #ffffff80;
+  }
+}
+/* Phones held sideways */
+@media (max-height: 480px) and (min-aspect-ratio: 1) {
+  .welcome {
+    width: 46vw;
+  }
+  .welcome .telugu {
+    margin-bottom: 4px;
+    font-size: 21px;
+  }
+  .welcome .lead {
+    font-size: 21px;
+  }
+  .welcome .buttons {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .welcome .pill {
+    min-height: 48px;
+    padding-inline: 18px;
+    font-size: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
