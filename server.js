@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { complete, defaults, validate } from "./content.js";
+import { resize } from "./pictures.js";
 import { render } from "./render.js";
 
 const app = express();
@@ -27,6 +28,12 @@ const db = new DatabaseSync(join(data, "ashram.sqlite"));
 db.exec(
   "CREATE TABLE IF NOT EXISTS website(id INTEGER PRIMARY KEY,version INTEGER,content TEXT,salt TEXT,hash BLOB)",
 );
+// The smaller copies of each upload are listed beside it
+const library = {};
+for (const file of readdirSync(uploads).filter((f) => f.endsWith(".json")))
+  library[`/uploads/${file.slice(0, -5)}.webp`] = JSON.parse(
+    readFileSync(join(uploads, file), "utf8"),
+  );
 const secret = () => randomBytes(24).toString("hex");
 const initial = join(data, "initial-password.txt");
 if (!db.prepare("SELECT id FROM website").get()) {
@@ -61,7 +68,7 @@ app.use((req, res, next) => {
   res.set("X-Content-Type-Options", "nosniff");
   res.set(
     "Content-Security-Policy",
-    "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'",
+    "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'inline-speculation-rules'",
   );
   next();
 });
@@ -203,13 +210,23 @@ app.post(
         )
       )
         throw Error();
-      const name = secret() + ".webp";
-      await image
+      const name = secret(),
+        path = `/uploads/${name}.webp`;
+      const original = await image
         .rotate()
         .resize(2560, 2560, { fit: "inside", withoutEnlargement: true })
         .webp({ quality: 90 })
-        .toFile(join(uploads, name));
-      res.json({ path: "/uploads/" + name });
+        .toBuffer();
+      library[path] = await resize(original, (width, copy) => {
+        writeFileSync(join(uploads, `${name}-${width}.webp`), copy);
+        return `/uploads/${name}-${width}.webp`;
+      });
+      writeFileSync(
+        join(uploads, name + ".json"),
+        JSON.stringify(library[path]),
+      );
+      writeFileSync(join(uploads, name + ".webp"), original);
+      res.json({ path });
     } catch {
       return res
         .status(400)
@@ -219,7 +236,8 @@ app.post(
     }
   },
 );
-app.use("/uploads", express.static(uploads, { index: false }));
+const forever = { index: false, immutable: true, maxAge: "1y" };
+app.use("/uploads", express.static(uploads, forever));
 app.get("/admin", (req, res) => res.sendFile(join(dist, "index.html")));
 // Public pages arrive finished, so they show at once and preview when shared
 app.get(["/", "/visit", "/programmes", "/gallery"], (req, res) => {
@@ -231,12 +249,17 @@ app.get(["/", "/visit", "/programmes", "/gallery"], (req, res) => {
     site().content,
     `${req.protocol}://${req.get("host")}`,
     arriving,
+    {
+      ...JSON.parse(readFileSync(join(dist, "pictures.json"), "utf8")),
+      ...library,
+    },
   );
   res
     .set({ "Cache-Control": "no-cache", Vary: "Sec-Fetch-Site" })
     .type("html")
     .send(document);
 });
+app.use("/assets", express.static(join(dist, "assets"), forever));
 app.use(express.static(dist, { index: false }));
 app.use((err, req, res, next) =>
   res

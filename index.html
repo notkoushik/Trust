@@ -15,6 +15,17 @@
         }
       }
     </style>
+    <!-- Browsers that can get the next page ready while a link is being pressed -->
+    <script type="speculationrules">
+      {
+        "prerender": [
+          {
+            "where": { "selector_matches": "a[href='/visit'], a[href='/programmes'], a[href='/gallery'], body:not(:has(.darshan)) a[href='/']" },
+            "eagerness": "moderate"
+          }
+        ]
+      }
+    </script>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/flow.css" />
   </head>

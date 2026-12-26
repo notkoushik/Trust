@@ -5,6 +5,18 @@ const mix = (a, b, t) => a + (b - a) * t;
 // Visitors who ask for less motion get two still views instead of the walk
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const smooth = (t) => t * t * (3 - 2 * t);
+// How long the hero trails the scroll, in ms. A finger already moves smoothly,
+// so there the picture stays close under it.
+const trail = matchMedia("(pointer: coarse)").matches ? 45 : 95;
+
+// The scroll position, read once at the start of each step. Reading it again
+// after a style has changed would make the browser work everything out twice.
+let at = 0;
+const locate = () => (at = scrollY);
+addEventListener("scroll", locate, { passive: true });
+
+// Runs a job once the page is on screen, so that it never delays it
+const settled = (job) => requestAnimationFrame(() => setTimeout(job));
 
 // Scrolls at a walking pace, and hands control back the moment it is wanted
 function glide(to, duration) {
@@ -37,9 +49,11 @@ function darshan() {
     corridor = $(".corridor"),
     doors = $$(".door"),
     names = $$(".darshan h1 span"),
-    fading = [$(".mantra"), $(".enter")];
+    enter = $(".enter"),
+    fading = [$(".mantra"), enter];
   const depth = 10,
     subject = 0.7054; // where the deity sits across the artwork
+  // Everything that needs a layout is read here once, never while scrolling
   let box;
   function measure() {
     const w = view.clientWidth,
@@ -54,6 +68,7 @@ function darshan() {
     box = {
       w,
       h,
+      walk: section.offsetHeight - h,
       y,
       wide,
       tall,
@@ -70,32 +85,39 @@ function darshan() {
         portrait ? 0 : (h - y) / (tall * 0.38),
       ),
     };
+    locate();
     shown = target();
     draw(shown);
   }
   // The camera eases after the scroll position, which turns the steps of a mouse
   // wheel into one steady walk. The page itself always scrolls natively.
-  const target = () => clamp(scrollY / (section.offsetHeight - box.h));
+  const target = () => clamp(at / box.walk);
   let shown, last;
   function follow(now) {
     const goal = target();
-    shown += (goal - shown) * (1 - Math.exp(-Math.min(50, now - last) / 95));
+    shown += (goal - shown) * (1 - Math.exp(-Math.min(50, now - last) / trail));
     last = now;
     if (still.matches || Math.abs(goal - shown) < 0.0005) shown = goal;
     draw(shown);
     if (shown === goal) last = undefined;
     else requestAnimationFrame(follow);
   }
-  // Scrolling during the arrival means the visitor is ready, so finish it
-  function hurry() {
-    section
+  // Scrolling during the arrival means the visitor is ready, so finish it. Once
+  // over it is cleared away, because finished animations still cost time.
+  settled(() => {
+    const arrival = section
       .getAnimations({ subtree: true })
-      .filter((a) => a.effect.getTiming().iterations === 1)
-      .forEach((a) => a.updatePlaybackRate(6));
-  }
-  addEventListener("scroll", hurry, { once: true, passive: true });
+      .filter((a) => a.effect.getTiming().iterations === 1);
+    const hurry = () => arrival.forEach((a) => a.updatePlaybackRate(6));
+    if (at) hurry();
+    else addEventListener("scroll", hurry, { once: true, passive: true });
+    Promise.allSettled(arrival.map((a) => a.finished)).then(() => {
+      section.classList.remove("arriving");
+      $$(".leaf").forEach((leaf) => leaf.remove());
+    });
+  });
   function wake() {
-    if (last !== undefined || shown === target()) return;
+    if (!box || last !== undefined || shown === target()) return;
     last = performance.now();
     requestAnimationFrame(follow);
   }
@@ -134,29 +156,37 @@ function darshan() {
       el.style.transform = `translateX(${(i ? 1 : -1) * leave * 9}vw)`;
     });
     fading.forEach((el) => (el.style.opacity = 1 - clamp(leave * 2)));
-    $(".enter").style.visibility = leave > 0.5 ? "hidden" : "";
+    enter.style.visibility = leave > 0.5 ? "hidden" : "";
     view.classList.toggle("arrived", p > (still.matches ? 0.4 : 0.68));
   }
-  $(".enter").onclick = (e) => {
+  enter.onclick = (e) => {
     e.preventDefault();
-    glide(section.offsetHeight - box.h, 2600);
+    glide(box.walk, 2600);
   };
-  measure();
-  addEventListener("resize", measure);
+  // This first runs once the browser has laid the page out, so it never holds up
+  // the first paint. Window resize will not do: phones send that whenever the
+  // address bar slides away.
+  new ResizeObserver(measure).observe(view);
   addEventListener("scroll", wake, { passive: true });
 }
 
 function header() {
   const bar = $(".top"),
     toggle = $(".toggle");
-  let last = scrollY;
+  const walk = $(".darshan");
+  let last = 0,
+    edge = 120;
+  if (walk)
+    new ResizeObserver(() => {
+      edge = (walk.offsetHeight - $(".view").offsetHeight) * 0.68;
+      locate();
+      update();
+    }).observe(walk);
   function update() {
-    const walk = $(".darshan");
-    const edge = walk ? (walk.offsetHeight - innerHeight) * 0.68 : 120;
-    bar.classList.toggle("solid", scrollY > edge);
-    if (Math.abs(scrollY - last) > 6) {
-      bar.classList.toggle("away", scrollY > last && scrollY > 200);
-      last = scrollY;
+    bar.classList.toggle("solid", at > edge);
+    if (Math.abs(at - last) > 6) {
+      bar.classList.toggle("away", at > last && at > 200);
+      last = at;
     }
   }
   function menu(open) {
@@ -167,10 +197,45 @@ function header() {
   toggle.onclick = () => menu(!bar.classList.contains("open"));
   $("#menu").onclick = (e) => e.target.closest("a") && menu(false);
   addEventListener("keydown", (e) => e.key === "Escape" && menu(false));
-  addEventListener("scroll", () => requestAnimationFrame(update), {
-    passive: true,
+  addEventListener("scroll", update, { passive: true });
+  requestAnimationFrame(() => {
+    locate();
+    update();
   });
-  update();
+}
+
+// Sections far from the screen are not drawn, which leaves more time for the
+// ones that are. Their heights are recorded first, so nothing moves and links
+// still land where they should.
+function rest() {
+  const parts = $$("main > :not(.darshan), footer");
+  let width;
+  function record() {
+    if (width === document.documentElement.clientWidth) return;
+    width = document.documentElement.clientWidth;
+    for (const el of parts) el.style.contentVisibility = "";
+    const heights = parts.map((el) => {
+      const { paddingTop, paddingBottom } = getComputedStyle(el);
+      return (
+        el.getBoundingClientRect().height -
+        parseFloat(paddingTop) -
+        parseFloat(paddingBottom)
+      );
+    });
+    parts.forEach((el, i) => {
+      el.style.containIntrinsicBlockSize = `auto ${heights[i]}px`;
+      el.style.contentVisibility = "auto";
+    });
+  }
+  // Only once the typefaces are in, because they change the heights, and in a
+  // spare moment
+  const watch = () =>
+    new ResizeObserver(record).observe(document.documentElement);
+  document.fonts.ready.then(() =>
+    window.requestIdleCallback
+      ? requestIdleCallback(watch, { timeout: 1500 })
+      : setTimeout(watch, 300),
+  );
 }
 
 // "5 AM – 9 PM" becomes "Open now, until 9 PM" while the Ashram is open
@@ -190,9 +255,11 @@ function hours() {
   const now = h * 60 + Number(m);
   const isOpen = now >= open && now < close;
   el.classList.toggle("open", isOpen);
+  // The time stays in one piece when the line wraps
+  const [from, until] = times.map(([time]) => time.replace(/\s+/, "\u00a0"));
   el.textContent = isOpen
-    ? "Open now, until " + times[1][0]
-    : "Closed now, opens at " + times[0][0];
+    ? "Open now, until " + until
+    : "Closed now, opens at " + from;
 }
 
 // Grows one picture into another, so a photo opens from where it was tapped
@@ -279,4 +346,5 @@ export function start() {
   header();
   hours();
   dialogs();
+  rest();
 }

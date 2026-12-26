@@ -2,11 +2,19 @@ import { page } from "./page.js";
 import { escape } from "./utils.js";
 
 // Puts a finished public page into the built index.html
-export function render(template, route, content, base, arriving) {
+export function render(
+  template,
+  route,
+  content,
+  base,
+  arriving,
+  pictures,
+) {
   const { title, description, image, icon, html } = page(
     route,
     content,
     arriving,
+    pictures,
   );
   const parts = {
     "<title>Sri Lalitha Maheshwari Ashram</title>": `<title>${escape(title)}</title>

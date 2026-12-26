@@ -1,3 +1,5 @@
+import * as site from "./site.js";
+
 const root = document.querySelector("#root");
 async function start() {
   const route = location.pathname.split("/")[1];
@@ -16,7 +18,6 @@ async function start() {
     document.title = title;
     root.innerHTML = html;
   }
-  const site = await import("./site.js");
   site.start();
 }
 start().catch((error) => {

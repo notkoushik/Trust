@@ -143,6 +143,14 @@ async function finished() {
   assert.match(html, /&lt;b&gt;Test review/);
   assert.match(html, /@view-transition/);
   assert.equal((await fetch(url + "/missing")).status, 404);
+  // Every size of every picture exists, uploads included
+  assert.match(html, /\/uploads\/[a-f0-9]+-480\.webp 480w/);
+  const copies = [...html.matchAll(/srcset="([^"]+)"/g)]
+    .flatMap(([, set]) => set.split(", "))
+    .map((copy) => copy.split(" ")[0]);
+  assert(copies.length > 30);
+  for (const res of await Promise.all(copies.map((path) => fetch(url + path))))
+    assert.equal(res.status, 200, res.url);
   // The sanctum doors open on arrival, not on every return to the home page
   assert.match(html, /class="leaf"/);
   const again = await fetch(url, { headers: { "Sec-Fetch-Site": "same-origin" } });
@@ -156,18 +164,20 @@ async function pages(width) {
     assert.equal(await overflow(v), 0, path + " overflows at " + width);
     if (path === "/") {
       await v.waitForSelector('figure img[src^="/uploads/"]');
-      assert.match(await v.innerText("figcaption"), /Test founder/);
-      assert.match(await v.innerText(".scene h2"), /Lalitha/);
-      assert.match(await v.innerText(".voices"), /<b>Test review<\/b>/);
-      assert.match(await v.innerText("[data-hours]"), /^(Open|Closed) now/);
+      assert.match(await v.textContent("figcaption"), /Test founder/);
+      assert.match(await v.textContent(".scene h2"), /Lalitha/);
+      assert.match(await v.textContent(".voices"), /<b>Test review<\/b>/);
+      assert.match(await v.textContent("[data-hours]"), /^(Open|Closed) now/);
       await v.click(".enter");
       await v.waitForSelector(".arrived .welcome");
-      await v.click('[data-strip="1"]');
+      // Arrows on wide screens, a swipe on narrow ones
+      if (width > 800) await v.click('[data-strip="1"]');
+      else await v.evaluate(() => document.querySelector(".strip").scrollBy(300, 0));
       await v.waitForFunction(
         () => document.querySelector(".strip").scrollLeft > 0,
       );
       await v.click(".strip .thumb:nth-child(3)");
-      assert.match(await v.innerText("#viewer span"), /3 \/ 10/);
+      assert.match(await v.textContent("#viewer span"), /3 \/ 10/);
       await v.keyboard.press("Escape");
       await v.evaluate(() => scrollTo(0, 0));
       await v.click("header [data-give]");
@@ -184,7 +194,7 @@ async function pages(width) {
     if (path === "/gallery") {
       await v.click(".wall .thumb");
       await v.keyboard.press("ArrowLeft");
-      assert.match(await v.innerText("#viewer span"), /10 \/ 10/);
+      assert.match(await v.textContent("#viewer span"), /10 \/ 10/);
     }
   }
   console.log("Passed", width);
@@ -292,6 +302,76 @@ async function plain() {
   await v.close();
 }
 
+// Real phone emulation: touch, a dense screen and the shortest visible height
+async function phone(width, height, base = url) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const v = await context.newPage();
+  v.on("pageerror", (e) => errors.push(e));
+  await v.goto(base);
+  const box = (selector) =>
+    v.evaluate((s) => {
+      const { top, bottom } = document.querySelector(s).getBoundingClientRect();
+      return { top, bottom };
+    }, selector);
+  // Name, mantra and link each have their own space
+  assert((await box("h1")).bottom <= (await box(".mantra")).top + 4);
+  assert((await box(".mantra")).bottom <= (await box(".enter")).top + 4);
+  // At the end of the walk the words sit below the artwork and fit the screen
+  await v.evaluate(() =>
+    scrollTo({
+      top: document.querySelector(".darshan").offsetHeight - innerHeight,
+      behavior: "instant",
+    }),
+  );
+  await v.waitForSelector(".welcome", { state: "visible" });
+  await v.waitForTimeout(1200);
+  assert((await box(".welcome")).top >= height * 0.52 - 1);
+  assert((await box(".welcome .buttons")).bottom <= height);
+  // Sections drawn on demand must not shift where a link lands
+  for (const id of ["seva", "contact", "about"]) {
+    await v.evaluate((id) => (location.hash = id), id);
+    await v.waitForFunction(
+      (id) => {
+        const { top } = document.getElementById(id).getBoundingClientRect();
+        const end = document.documentElement.scrollHeight - innerHeight;
+        return Math.abs(top - 72) < 3 || Math.abs(scrollY - end) < 3;
+      },
+      id,
+      { timeout: 6000 },
+    );
+    await v.waitForTimeout(250);
+  }
+  // Links can be hit a fingertip above and below the words
+  await v.goto(base + "/visit");
+  const small = await v.evaluate(() =>
+    [...document.querySelectorAll("a, button, summary")]
+      .filter((el) => el.offsetParent && !el.closest("dialog, .skip, nav"))
+      .filter((el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = el.getBoundingClientRect();
+        return [-19, 19].some(
+          (y) =>
+            !el.contains(
+              document.elementFromPoint(
+                r.left + r.width / 2,
+                r.top + r.height / 2 + y,
+              ),
+            ),
+        );
+      })
+      .map((el) => el.innerText),
+  );
+  assert.deepEqual(small, []);
+  assert.equal(await overflow(v), 0);
+  await context.close();
+  console.log("Phone passed", width, height);
+}
+
 // The same pages as plain files, served the way vercel.json asks
 async function files() {
   execFileSync(process.execPath, ["static.js"]);
@@ -311,9 +391,10 @@ async function files() {
     assert.equal((await fetch(base + "/admin")).status, 404);
     const v = await page(1340, "no-preference");
     const doors = () =>
-      v.evaluate(
-        () => getComputedStyle(document.querySelector(".leaf")).display,
-      );
+      v.evaluate(() => {
+        const leaf = document.querySelector(".leaf");
+        return leaf ? getComputedStyle(leaf).display : "none";
+      });
     for (const path of ["/visit", "/programmes", "/gallery", "/"]) {
       const res = await v.goto(base + path);
       assert.equal(res.status(), 200);
@@ -327,7 +408,13 @@ async function files() {
     await v.waitForURL(base + "/");
     assert.equal(await doors(), "none");
     await v.close();
-    await Promise.all([motion(1440, 900, base), motion(390, 844, base)]);
+    await Promise.all([
+      motion(1440, 900, base),
+      motion(390, 844, base),
+      phone(360, 640, base),
+      phone(375, 553, base),
+      phone(430, 830, base),
+    ]);
   } finally {
     host.close();
   }
