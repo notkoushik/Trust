@@ -1,5 +1,5 @@
-// Keeps everything the admin saves. On Vercel that is a private Blob store
-// connected to the project. Anywhere else it is a folder on disk.
+// Keeps everything the admin saves: in the Postgres database that DATABASE_URL
+// points to, or in a folder on disk without one.
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -12,13 +12,15 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import pg from "pg";
+import { supabase } from "./certificate.js";
 
 // Thrown when a file changed since it was read, so nobody's work is overwritten
 export class Conflict extends Error {}
 
+const tag = (data) => createHash("sha256").update(data).digest("hex");
 function disk(root) {
   const at = (name) => join(root, ...name.split("/"));
-  const tag = (data) => createHash("sha256").update(data).digest("hex");
   return {
     async read(name) {
       if (!existsSync(at(name))) return null;
@@ -47,68 +49,94 @@ function disk(root) {
   };
 }
 
-function cloud() {
-  const access = "private";
-  const sdk = import("@vercel/blob");
+// Its own schema, because Supabase offers everything in "public" on the web.
+// The lock lets several copies of the site start at once.
+const table = `
+  select pg_advisory_xact_lock(20261228);
+  create schema if not exists ashram;
+  create table if not exists ashram.files (
+    name text primary key,
+    data bytea not null,
+    etag text not null,
+    saved timestamptz not null default now()
+  );
+  alter table ashram.files enable row level security;`;
+const absent = ["42P01", "3F000"]; // no such table, no such schema
+
+function database(address) {
+  const { hostname, port, username, password, pathname } = new URL(address);
+  const local = ["localhost", "127.0.0.1"].includes(hostname);
+  const pool = new pg.Pool({
+    host: hostname,
+    port: Number(port || 5432),
+    user: decodeURIComponent(username),
+    password: decodeURIComponent(password),
+    database: decodeURIComponent(pathname.slice(1)) || "postgres",
+    ssl:
+      !local &&
+      (/\.supabase\.(com|co)$/.test(hostname) ? { ca: supabase } : true),
+    max: 3,
+    connectionTimeoutMillis: 8000,
+    query_timeout: 15000,
+    idleTimeoutMillis: 5000,
+  });
+  // An idle connection that drops is replaced by the next request
+  pool.on("error", (error) => console.error("Database:", error.message));
+  if (process.env.VERCEL)
+    import("@vercel/functions").then(({ attachDatabasePool }) =>
+      attachDatabasePool(pool),
+    );
+  async function ask(text, values) {
+    try {
+      return await pool.query(text, values);
+    } catch (error) {
+      if (!absent.includes(error.code)) throw error;
+      await pool.query(table);
+      return pool.query(text, values);
+    }
+  }
   return {
-    // `recent` allows a copy up to a minute old, which costs nothing to read
-    async read(name, recent = false) {
-      const { get } = await sdk;
-      const found = await get(name, { access, useCache: recent });
-      if (found?.statusCode !== 200) return null;
-      return {
-        data: Buffer.from(await new Response(found.stream).arrayBuffer()),
-        // Compression on the way marks the tag as weak, which a write refuses
-        etag: found.blob.etag.replace(/^W\//, ""),
-      };
+    async read(name) {
+      const { rows } = await ask(
+        "select data, etag from ashram.files where name = $1",
+        [name],
+      );
+      return rows[0] ?? null;
     },
     async write(name, data, etag) {
-      const { put, BlobPreconditionFailedError } = await sdk;
-      try {
-        await put(name, data, {
-          access,
-          contentType: name.endsWith(".webp")
-            ? "image/webp"
-            : "application/json",
-          ...(etag ? { ifMatch: etag, allowOverwrite: true } : {}),
-        });
-      } catch (error) {
-        if (
-          error instanceof BlobPreconditionFailedError ||
-          (!etag && (await this.read(name)))
-        )
-          throw new Conflict();
-        throw error;
-      }
+      const bytes = Buffer.from(data);
+      const { rowCount } = etag
+        ? await ask(
+            "update ashram.files set data = $2, etag = $3, saved = now() where name = $1 and etag = $4",
+            [name, bytes, tag(bytes), etag],
+          )
+        : await ask(
+            "insert into ashram.files (name, data, etag) values ($1, $2, $3) on conflict do nothing",
+            [name, bytes, tag(bytes)],
+          );
+      if (!rowCount) throw new Conflict();
     },
     async list(folder) {
-      const { list } = await sdk;
-      const found = [];
-      let cursor;
-      do {
-        const page = await list({ prefix: folder + "/", cursor });
-        found.push(...page.blobs);
-        cursor = page.cursor;
-      } while (cursor);
-      return found.map(({ pathname, uploadedAt }) => ({
-        name: pathname.slice(folder.length + 1),
-        date: uploadedAt,
+      const { rows } = await ask(
+        "select name, saved from ashram.files where starts_with(name, $1)",
+        [folder + "/"],
+      );
+      return rows.map(({ name, saved }) => ({
+        name: name.slice(folder.length + 1),
+        date: saved,
       }));
     },
     async remove(names) {
-      const { del } = await sdk;
-      await del(names);
+      await ask("delete from ashram.files where name = any($1)", [names]);
     },
   };
 }
 
-const { BLOB_STORE_ID, BLOB_READ_WRITE_TOKEN, VERCEL, ASHRAM_DATA } =
-  process.env;
-// Missing on Vercel until a store is connected. The site still works without it
+const { DATABASE_URL, VERCEL, ASHRAM_DATA } = process.env;
+// Missing on Vercel until DATABASE_URL is set. The site still works without it
 // and shows the text in content.js.
-export const store =
-  BLOB_STORE_ID || BLOB_READ_WRITE_TOKEN
-    ? cloud()
-    : VERCEL
-      ? undefined
-      : disk(ASHRAM_DATA);
+export const store = URL.canParse(DATABASE_URL)
+  ? database(DATABASE_URL)
+  : VERCEL
+    ? undefined
+    : disk(ASHRAM_DATA);

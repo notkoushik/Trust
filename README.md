@@ -6,16 +6,20 @@ Use Node.js 22 or later with npm. Run `npm ci` and `npm run dev` to build and se
 
 The website works without these steps. `/admin` lists whatever is still missing.
 
-1. In the Vercel project open Storage, then Create Storage, then Blob. Choose **Private** access and connect it to the project. This cannot be changed later, and a public store will not work.
-2. In Settings, Environment Variables, add `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Use a unique password of at least 12 characters.
-3. Redeploy, then sign in at `/admin`.
+1. In Supabase, choose Connect, then Transaction pooler, and copy the address. Put the database password in it.
+2. In the Vercel project open Settings, Environment Variables. Add that address as `DATABASE_URL`, then `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Use a unique password of at least 12 characters.
+3. Redeploy, then sign in at `/admin`. The site makes its own table the first time it is used.
+
+On a computer, copy `.env.example` to `.env` and fill in the same values. Git ignores `.env`. With the same `DATABASE_URL`, publishing there changes what the live website shows.
 
 These two settings are also the way back in. If that password is forgotten, change `ADMIN_PASSWORD` in Vercel and redeploy.
 
 ## Managing the site
 
-- Everything a visitor reads or sees can be changed in `/admin`: text, photos, events, reviews, contact details, menu words, and which parts of the home page show.
-- Nothing is public until Publish is pressed. Preview shows unpublished changes at phone, tablet and computer size. Unpublished work is kept on the device it was typed on.
+- `/admin` shows the website beside the editor. Tap any words or photo on it to change them, or pick a part from the menu. The website updates while you type, and a blue ring shows what is being edited.
+- Under each changed field is what the website says now, with Undo. Compare switches the view between your changes and what visitors see.
+- Nothing is public until Check & publish. It lists every change, before and after, and each can be undone there. Unpublished work is kept on the device it was typed on.
+- The button in the corner of the view opens the site to try as a visitor, at phone, tablet and computer size.
 - Tap a photo to mark the spot that stays in view when it is cropped. Main pictures work best at 2000 pixels wide or more. Photographs there get a soft wash of light behind the words.
 - Uploading stores a photo at once, even before publishing, and anyone with its address can open it. Only upload photos that may be public.
 - Enter event dates in Indian time. An event leaves the website after its date. Remove all reviews or festivals to hide those parts.
@@ -26,17 +30,21 @@ These two settings are also the way back in. If that password is forgotten, chan
 ## How it works
 
 - `app.js` is the website and the admin's requests. `api/index.js` runs it on Vercel and `server.js` runs it anywhere else.
-- `store.js` keeps the saved text, earlier versions, photos and sign-ins: in the private Blob store on Vercel, in a folder on disk elsewhere. `people.js` handles sign-ins.
+- `store.js` keeps the saved text, earlier versions, photos and sign-ins: in the table `ashram.files` of the database in `DATABASE_URL`, or in a folder on disk without one. `certificate.js` lets it check that it is really talking to Supabase. `people.js` handles sign-ins.
 - `page.js` builds the public pages and `render.js` puts them into the built template. Vercel keeps finished pages close to visitors and clears them on every publish.
 - `build.js` runs after Vite. It makes each picture in several sizes, trims the typefaces to the letters in use, and writes `built.json`. If new text needs other letters, `render.js` uses the complete typeface. Uploads get the same sizes from `pictures.js`, named as described in `sizes.js`.
 - `site.js` runs the doorway walk, header, dialogs and gallery. `style.css` holds the public design, with the colours at the top. `flow.css` holds all movement.
-- `admin.js` and `admin.css` are the admin. `content.js` holds the starting text and the validation.
+- `admin.js` and `admin.css` are the admin. `areas.js` holds its names, hints and groups. `view.js` is the live website in it: it marks every text before `page.js` builds the page, so it knows which field each part came from without anything extra in the public pages. `changes.js` works out what differs from the published site and how to undo it.
+- `content.js` holds the starting text and the validation. A new field there also needs a place on a page, or `npm test` reports that the admin cannot show it.
 - `public-site.js`, `slides.js` and `motion.css` are no longer used.
 
 ## Operations
 
-- Vercel's free plan includes 2,000 storage writes a month. A photo uses up to five and a publish uses three, so that is roughly 400 photos a month. Its terms limit it to personal or non-commercial use.
+- Photos are kept in the database too, so they count towards its size. Supabase's free plan pauses a project that is not used for a while and does not include backups, so check its current limits before launch.
+- If the database cannot be reached, Vercel goes on showing the last good pages for up to 30 days. A page it has not kept shows the text in `content.js`.
+- `vercel.json` runs the site in Dublin, beside the database. Change `regions` if the database moves.
+- The terms of Vercel's free plan limit it to personal or non-commercial use.
 - Wrong passwords are held off after eight attempts in ten minutes, counted separately by each running copy of the site. For more, add a rate limit on `/api/login` in Vercel's Firewall.
-- Elsewhere, `server.js` listens on port 5173 for this computer only. Set `HOST`, `PORT`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ASHRAM_DATA` to configure it, put HTTPS in front, run one copy, and back up the data folder. Without `ADMIN_PASSWORD` it writes a first sign-in to `sign-in.txt` in that folder, which is `.ashram-site` in the user's home by default.
-- Run `npm test` with Chrome installed. It uses temporary data and ports 5197 to 5199. `test-store.mjs` stands in for the Blob store.
+- Elsewhere, `server.js` listens on port 5173 for this computer only. Set `HOST`, `PORT`, `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ASHRAM_DATA` to configure it, and put HTTPS in front. Without a database, run one copy and back up the data folder. With neither a database nor `ADMIN_PASSWORD` it writes a first sign-in to `sign-in.txt` in that folder, which is `.ashram-site` in the user's home by default.
+- Run `npm test` with Chrome installed. It uses temporary data and ports 5195 to 5199, never the database in `.env`. `test-store.mjs` stands in for it.
 - Donations go through the trust's listed email and phone. The temple and devotional banners are illustrations. Review contact details, registrations, permission for testimonials and photographs, and event information before public launch.

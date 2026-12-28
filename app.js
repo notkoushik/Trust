@@ -2,7 +2,7 @@
 // host, and api/index.js runs it on Vercel.
 import { readFileSync } from "node:fs";
 import express from "express";
-import { complete, validate } from "./content.js";
+import { complete, defaults, validate } from "./content.js";
 import * as people from "./people.js";
 import { render, shell } from "./render.js";
 import { Conflict, store } from "./store.js";
@@ -28,8 +28,8 @@ app.use((req, res, next) => {
 /* What the site says */
 
 // Version 1 means nothing has been published yet
-async function site(recent) {
-  const found = await store?.read("site.json", recent);
+async function site() {
+  const found = await store?.read("site.json");
   const { version, content } = found
     ? JSON.parse(found.data)
     : { version: 1, content: undefined };
@@ -54,6 +54,13 @@ const used = (content) =>
       ...JSON.stringify(content).matchAll(/"(?:image|logo)":"(\/[^"]+)"/g),
     ].map(([, path]) => path),
   );
+
+// Clears what Vercel keeps close to visitors, so the next one gets the new copy
+async function clear(tag) {
+  if (!onVercel) return;
+  const { dangerouslyDeleteByTag } = await import("@vercel/functions");
+  await dangerouslyDeleteByTag(tag);
+}
 
 /* The admin's requests */
 
@@ -92,7 +99,7 @@ const remember = (req, res, cookie) =>
 
 // What still has to be set up before anyone can sign in
 const missing = [
-  !store && "storage",
+  !store && "database",
   !people.validEmail(people.setup.email) && "email",
   !people.validPassword(people.setup.password) && "password",
 ].filter(Boolean);
@@ -150,11 +157,7 @@ api.put("/site", async (req, res) => {
   const next = JSON.stringify({ version: version + 1, content });
   await store.write("site.json", next, now.etag);
   await store.write(past(version + 1), next);
-  if (onVercel) {
-    // Clears the saved pages, so the next visitor gets the new ones
-    const { dangerouslyDeleteByTag } = await import("@vercel/functions");
-    await dangerouslyDeleteByTag("site");
-  }
+  await clear("site");
   res.json({ version: version + 1 });
 });
 
@@ -214,6 +217,7 @@ api.delete("/images", async (req, res) => {
       .filter(({ name }) => name.startsWith(id))
       .map(({ name }) => "images/" + name),
   );
+  await clear("photo-" + id.split("-")[0]);
   res.sendStatus(204);
 });
 
@@ -255,10 +259,14 @@ app.get("/uploads/:name", async (req, res) => {
   const { name } = req.params;
   const found =
     /^\w+-\d+x\d+(-\d+)?\.webp$/.test(name) &&
-    (await store?.read("images/" + name, true));
+    (await store?.read("images/" + name));
   if (!found) return res.sendStatus(404);
   res
-    .set("Cache-Control", "public, max-age=31536000, immutable")
+    .set({
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Vercel-CDN-Cache-Control": "public, max-age=31536000",
+      "Vercel-Cache-Tag": "photo-" + name.split("-")[0],
+    })
     .type("webp")
     .send(found.data);
 });
@@ -280,12 +288,21 @@ function untilMidnight() {
 // question mark, as added by social apps, is not worth keeping for long.
 app.get(["/", "/visit", "/programmes", "/gallery"], async (req, res) => {
   const plain = !req.url.includes("?");
-  const { content } = await site(!plain);
   const keep = plain ? Math.min(6 * 3600, untilMidnight()) : 60;
+  // When the database cannot be reached, the error status makes Vercel go on
+  // showing the last good page. Without one, visitors get the starting text.
+  const { content } = await site().catch((error) => {
+    console.error("Database:", error.message);
+    res.status(503);
+    return { content: defaults };
+  });
   res
     .set({
       "Cache-Control": "public, max-age=0, must-revalidate",
-      "Vercel-CDN-Cache-Control": `public, max-age=${keep}, stale-while-revalidate=86400`,
+      "Vercel-CDN-Cache-Control":
+        res.statusCode === 503
+          ? "no-store"
+          : `public, max-age=${keep}, stale-while-revalidate=86400, stale-if-error=2592000`,
       "Vercel-Cache-Tag": "site",
     })
     .type("html")

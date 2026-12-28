@@ -5,3 +5,6 @@ built.json
 static/
 previous-design/
 .vercel/
+.env
+.env.*
+!.env.example

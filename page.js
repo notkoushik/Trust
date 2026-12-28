@@ -95,10 +95,12 @@ export function page(route, raw, arriving = false, pictures = {}) {
     sections,
   } = data;
   const on = (name) => sections[name] === "on";
+  // The admin adds `at`, so a picture can be traced back to where it is edited
+  const edit = (at, key) => (at ? ` data-edit="${at}.${key}"` : "");
   // `sizes` says how wide the picture is shown, so the browser picks a copy
   // and `focus` is the point, across and down, that stays in view when cropped
   const photo = (
-    { image, alt, focus },
+    { image, alt, focus, at },
     sizes,
     load = 'loading="lazy" decoding="async"',
   ) => {
@@ -107,7 +109,7 @@ export function page(route, raw, arriving = false, pictures = {}) {
       ? `srcset="${made.files.map(([path, w]) => `${path} ${w}w`).join(", ")}" sizes="${sizes}" width="${made.width}" height="${made.height}"`
       : "";
     const keep = focus ? `style="object-position:${point(focus).join("% ")}%"` : "";
-    return `<img ${copies} src="${image}" alt="${alt}" ${keep} ${load}>`;
+    return `<img${edit(at, "image")} ${copies} src="${image}" alt="${alt}" ${keep} ${load}>`;
   };
   const small = (image) => describe(image, pictures)?.files[0][0] ?? image;
   const shape = ({ image }) => {
@@ -127,7 +129,7 @@ export function page(route, raw, arriving = false, pictures = {}) {
     ["visit", "/visit"],
   ].filter(([key]) => sections[key] !== "off" || key === "gallery");
 
-  const header = `<header class="top"><a class="brand" href="/" aria-label="${n.home}"><img src="${small(id.logo)}" alt="" width="56" height="56"><span>${id.name}<small>${id.suffix}</small></span></a>
+  const header = `<header class="top"><a class="brand" href="/" aria-label="${n.home}"><img${edit(id.at, "logo")} src="${small(id.logo)}" alt="" width="56" height="56"><span>${id.name}<small>${id.suffix}</small></span></a>
 <nav id="menu" aria-label="Main">${nav.map(([key, path]) => `<a href="${path}"${key === route ? ' aria-current="page"' : ""}>${n[key]}</a>`).join("")}<span class="menu-foot" lang="te">${id.telugu}</span></nav>
 ${donate(n.donate)}<button class="toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><i></i><i></i></button></header>`;
 
@@ -181,7 +183,7 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
 <div class="photos">${s.photos.map((a) => `<figure>${photo(a, "(max-width: 800px) 110vw, 42vw")}${a.alt && `<figcaption>${a.alt}</figcaption>`}</figure>`).join("")}</div></div></section>`;
 
   const trust = `<section class="trust" id="trust"><div class="block">
-<div class="seal">${photo({ image: t.image, alt: "" }, "(max-width: 800px) 230px, 370px")}<p lang="te">${id.motto}</p></div>
+<div class="seal">${photo({ ...t, alt: "" }, "(max-width: 800px) 230px, 370px")}<p lang="te">${id.motto}</p></div>
 <div>${heading(t)}<p>${t.description}</p>
 <dl>${t.registrations.map((a) => `<div><dt>${a.title}</dt><dd>${a.description}</dd></div>`).join("")}</dl>${donate(t.link)}</div></div></section>`;
 
@@ -215,8 +217,8 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
   const dialogs = `<dialog id="give" aria-label="${d.title}">${close}<img src="${small(id.logo)}" alt=""><h2>${d.title}</h2><p>${d.description}</p><a class="pill" href="${tel}">${icon(Phone)}${c.phone}</a>${link(mail + "?subject=Donation%20enquiry", d.emailLabel, Mail)}</dialog>
 <dialog id="viewer" aria-label="${g.title}">${close}<img alt=""><div><button data-turn="-1" aria-label="Previous photo">${icon(ArrowLeft)}</button><span aria-live="polite"></span><button data-turn="1" aria-label="Next photo">${icon(ArrowRight)}</button></div></dialog>`;
 
-  const banner = (title, { image, focus }) =>
-    `<section class="banner"><div><p class="label"><a href="/">${n.home}</a></p><h1>${title}</h1></div><div class="frame">${photo({ image, focus, alt: "" }, "(max-width: 800px) 150vw, 80vw", "")}</div></section>`;
+  const banner = (title, item) =>
+    `<section class="banner"><div><p class="label"><a href="/">${n.home}</a></p><h1>${title}</h1></div><div class="frame">${photo({ ...item, alt: "" }, "(max-width: 800px) 150vw, 80vw", "")}</div></section>`;
 
   const now = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Kolkata",

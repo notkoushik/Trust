@@ -7,10 +7,14 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 
 const { env } = process;
+// Private settings for this computer. Anything already set wins.
+const settings = fileURLToPath(new URL("./.env", import.meta.url));
+if (existsSync(settings)) process.loadEnvFile(settings);
 env.ASHRAM_DATA = resolve(env.ASHRAM_DATA || join(homedir(), ".ashram-site"));
 mkdirSync(env.ASHRAM_DATA, { recursive: true, mode: 0o700 });
-// Without a sign-in in the settings, make one and leave it beside the data
-if (!env.ADMIN_PASSWORD) {
+// Without a sign-in in the settings, make one and leave it beside the data. A
+// shared database keeps to the sign-in it was given.
+if (!env.ADMIN_PASSWORD && !env.DATABASE_URL) {
   const file = join(env.ASHRAM_DATA, "sign-in.txt");
   if (!existsSync(file))
     writeFileSync(

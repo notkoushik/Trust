@@ -2,185 +2,44 @@ import "./admin.css";
 import {
   ArrowDown,
   ArrowUp,
-  CalendarDays,
+  Check,
   ChevronDown,
-  DoorOpen,
+  Expand,
   Eye,
   EyeOff,
   Globe,
-  Heart,
-  HeartHandshake,
-  History,
-  House,
-  Image,
   Images,
-  Link,
   LogOut,
-  MapPin,
+  Maximize2,
   Menu,
-  MessagesSquare,
-  Phone,
+  Monitor,
+  MousePointerClick,
+  PencilLine,
   Plus,
-  ShieldCheck,
+  Smartphone,
   Trash2,
-  Type,
+  Undo2,
   Upload,
-  UserRound,
-  Users,
   X,
 } from "lucide";
+import {
+  areas,
+  day,
+  hint,
+  kinds,
+  label,
+  menu,
+  pages,
+  summary,
+  switches,
+  unused,
+} from "./areas";
+import { compare, differ, places, trace } from "./changes";
 import { blank, complete, optional, template, validate } from "./content";
+import { page } from "./page";
 import { describe } from "./sizes";
 import { escape, icon, $, $$ } from "./utils";
-
-/* What each part is called, where it shows, and what to know before editing */
-
-const areas = {
-  overview: ["Home", House],
-  programmes: [
-    "Events & programmes",
-    CalendarDays,
-    "/programmes",
-    "Upcoming events, spiritual activities and the festival year. An event leaves the website by itself once its date has passed.",
-  ],
-  gallery: [
-    "Gallery",
-    Images,
-    "/#gallery",
-    "The photos on the home page and on the gallery page, in this order.",
-  ],
-  reviews: [
-    "Reviews",
-    MessagesSquare,
-    "/#reviews",
-    "What devotees say about the Ashram. Please publish only words you have permission to use.",
-  ],
-  contact: [
-    "Contact & timings",
-    Phone,
-    "/#contact",
-    "The address, phone, email and opening hours used across the website.",
-  ],
-  homepage: [
-    "Main pictures",
-    DoorOpen,
-    "/",
-    "The large pictures on the home page. The first one is seen through the temple doorway. Wide pictures of at least 2000 pixels look best.",
-  ],
-  founder: ["Founder", UserRound, "/#about", "The founder’s portrait, name and introduction. The website prints the portrait in one warm colour, so upload a normal photo."],
-  seva: ["Seva", HeartHandshake, "/#seva", "The kinds of seva and the photos beside them."],
-  trust: [
-    "Trust & registrations",
-    ShieldCheck,
-    "/#trust",
-    "Legal details that donors rely on. Please check every number before publishing.",
-  ],
-  visit: ["Visitor guide", MapPin, "/visit", "The page for people planning to come."],
-  donations: [
-    "Donations",
-    Heart,
-    "/",
-    "The window that opens from every Donate button. It uses the phone and email from Contact & timings.",
-  ],
-  identity: [
-    "Name & logo",
-    Globe,
-    "/",
-    "The Ashram’s name, logo and mantra, and what search engines show.",
-  ],
-  navigation: ["Menu words", Type, "/", "The words in the menu and on small links."],
-  shortcuts: [
-    "Quick links",
-    Link,
-    "/",
-    "The dark strip of four links under the main picture.",
-  ],
-  sections: [
-    "Show or hide",
-    Eye,
-    "/",
-    "Switch parts of the home page off without losing what is in them.",
-  ],
-  library: ["Photo library", Image],
-  history: ["Earlier versions", History],
-  people: ["People & password", Users],
-};
-const menu = {
-  "": ["overview"],
-  "Update often": ["programmes", "gallery", "reviews", "contact"],
-  Pages: ["homepage", "founder", "seva", "trust", "visit", "donations"],
-  "Whole website": ["identity", "navigation", "shortcuts", "sections"],
-  Manage: ["library", "history", "people"],
-};
-const labels = {
-  image: "Photo",
-  alt: "Describe the photo",
-  mapUrl: "Google Maps link",
-  link: "Words on the link",
-  empty: "Shown when there are no upcoming events",
-  pageTitle: "Title in search results",
-  telugu: "Name in Telugu",
-  season: "Time of year",
-  festivalsNote: "Note about the festival dates",
-  label: "Small heading",
-  suffix: "Second part of the name",
-  "identity.description": "Description in search results",
-  "identity.telugu": "Full name in Telugu",
-  "homepage.explore": "Link under the doorway",
-  "homepage.visit": "First button",
-  "contact.days": "Days open",
-  "contact.hours": "Opening hours",
-  "contact.volunteer": "Volunteer link",
-  "contact.directions": "Directions link",
-  "founder.quote": "Large quote",
-  "programmes.call": "Words on the call link",
-  "programmes.image": "Picture at the top of the page",
-  "visit.image": "Picture at the top of the page",
-  "gallery.image": "Picture at the top of the page",
-  "trust.image": "Seal",
-  "sections.hours": "Quick links strip",
-  "sections.about": "About the trust and the founder",
-  "sections.activities": "Spiritual activities",
-  "sections.festivals": "Festival year",
-  "sections.seva": "Seva",
-  "sections.trust": "Trust & registrations",
-  "sections.gallery": "Photo gallery",
-  "sections.reviews": "Reviews",
-  "trust.registrations.title": "Number or name",
-};
-const hints = {
-  alt: "Read aloud to people who cannot see the photo, and used as its caption.",
-  "contact.hours": "Write it like 5 AM – 9 PM, so the website can show “Open now”.",
-  "homepage.slides.title": "Press Enter where the line should break.",
-  "identity.description": "One or two sentences.",
-  "contact.mapUrl": "In Google Maps choose Share, then Copy link.",
-};
-const lists = {
-  activities: "activity",
-  slides: "picture",
-  services: "seva",
-  photos: "photo",
-  reviews: "review",
-  questions: "question",
-  events: "event",
-  festivals: "festival",
-  registrations: "registration",
-};
-const places = [
-  "In the temple doorway",
-  "Above Spiritual Activities",
-  "Above Seva",
-];
-const words = (key) =>
-  key[0].toUpperCase() +
-  key.slice(1).replace(/[A-Z]/g, (m) => " " + m.toLowerCase());
-// The most exact name wins: programmes.events.title, then programmes.title
-const named = (table, group, list, key) =>
-  table[[group, list, key].filter(Boolean).join(".")] ??
-  table[group + "." + key] ??
-  table[key];
-const label = (group, list, key) =>
-  named(labels, group, list, key) ?? words(key);
+import { createView } from "./view";
 
 /* Talking to the server */
 
@@ -261,20 +120,25 @@ ${secret("password", "Password", "current-password")}
 
 function notReady(root, missing) {
   const steps = {
-    storage:
-      "In Vercel, open this project and choose Storage, Create, Blob. Set access to Private and connect it to this project.",
-    email:
-      "In Settings, Environment Variables, add ADMIN_EMAIL with the email you will sign in with.",
-    password:
-      "In the same place, add ADMIN_PASSWORD with a password of at least 12 characters.",
+    database:
+      "Add DATABASE_URL with the address of the Postgres database, from Supabase.",
+    email: "Add ADMIN_EMAIL with the email you will sign in with.",
+    password: "Add ADMIN_PASSWORD with a password of at least 12 characters.",
   };
-  root.innerHTML = `<main class="gate"><form>${brand}<h1>Almost ready</h1><p>The website is live. The admin needs this first:</p>
-<ol>${missing.map((key) => `<li>${steps[key]}</li>`).join("")}<li>Redeploy the project, then refresh this page.</li></ol><a href="/">Back to the website</a></form></main>`;
+  root.innerHTML = `<main class="gate"><form>${brand}<h1>Almost ready</h1><p>The website works. The admin needs these settings first. In Vercel they are under Settings, Environment Variables. On your own computer they are in the .env file.</p>
+<ol>${missing.map((key) => `<li>${steps[key]}</li>`).join("")}<li>Redeploy or restart the website, then refresh this page.</li></ol><a href="/">Back to the website</a></form></main>`;
 }
 
 /* Signed in */
 
 const saved = "ashram-draft";
+const formats = "image/jpeg,image/png,image/webp,image/avif";
+const quote = (text) => (text ? `“${escape(text)}”` : "<i>empty</i>");
+const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+const a = (word) => (/^[aeiou]/.test(word) ? "an " : "a ") + word;
+const today = () =>
+  new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+
 export async function admin(root) {
   document.title = "Ashram Studio";
   document.body.classList.add("studio");
@@ -284,57 +148,150 @@ export async function admin(root) {
 
   let { version, content: live, pictures } = await request("site");
   let content = structuredClone(live);
+  // Which published entry each entry here came from
+  let origin = trace(live, content);
+  let changes = [];
   let area = "overview",
-    busy = false;
-  // Which entries are unfolded. Kept by entry, so they stay so when reordered.
-  const unfolded = new WeakSet();
-  const dirty = () => JSON.stringify(content) !== JSON.stringify(live);
+    opened, // the one entry that is unfolded
+    busy = false,
+    comparing = false;
+  const spread = new Set(); // parts whose smaller words are unfolded
 
   root.innerHTML = `<a class="skip" href="#editor">Skip to content</a>
-<header class="bar"><button class="burger" aria-label="Menu" aria-expanded="false" aria-controls="side">${icon(Menu)}</button>${brand}
-<div class="actions"><span id="status" role="status"></span><button class="quiet" id="discard">Discard</button><button class="quiet" id="look">${icon(Eye)}<span>Preview</span></button><button class="pill" id="publish">Publish</button></div></header>
+<header class="bar"><button class="burger" aria-label="All parts of the website" aria-expanded="false" aria-controls="side">${icon(Menu)}</button>${brand}
+<div class="actions"><span id="status" role="status"></span><button class="pill" id="publish"><span>Check &amp; publish</span><b></b></button></div></header>
 <nav id="side" aria-label="Parts of the website">${Object.entries(menu)
     .map(
       ([heading, keys]) =>
-        `<div>${heading && `<h2>${heading}</h2>`}${keys.map((key) => `<button data-area="${key}">${icon(areas[key][1])}${areas[key][0]}</button>`).join("")}</div>`,
+        `<div>${heading && `<h2>${heading}</h2>`}${keys.map((key) => `<button data-area="${key}">${icon(areas[key].symbol)}<span>${areas[key].name}</span><i hidden></i></button>`).join("")}</div>`,
     )
     .join("")}
 <div><a href="/" target="_blank" rel="noopener">${icon(Globe)}Open the website</a><button id="leave">${icon(LogOut)}Sign out</button></div></nav>
+<section id="view" aria-label="Your website">
+<header><select id="route" aria-label="Page to show">${Object.entries(pages)
+    .map(([key, name]) => `<option value="${key}">${name}</option>`)
+    .join("")}</select>
+<button id="compare" aria-pressed="false" hidden>Compare</button>
+<div class="devices" role="group" aria-label="Screen size"><button data-device="phone" aria-label="Phone" title="Phone">${icon(Smartphone)}</button><button data-device="computer" aria-label="Computer" title="Computer">${icon(Monitor)}</button></div>
+<button class="round" id="taller" aria-label="Make the website larger" aria-expanded="false">${icon(Maximize2)}</button>
+<button class="round" id="look" aria-label="Try the website as a visitor" title="Try the website as a visitor">${icon(Expand)}</button></header>
+<div class="stage"></div><p id="note" role="status" hidden></p></section>
 <main id="editor" tabindex="-1"></main>
-<div id="toast" role="status"></div>
+<div id="toast" role="status"><span></span><button hidden></button></div>
 <dialog id="library" aria-label="Choose a photo"><header><h2>Choose a photo</h2><button class="round" data-close aria-label="Close">${icon(X)}</button></header><div class="grid"></div></dialog>
-<dialog id="preview" aria-label="Preview"><header><div class="devices" role="group" aria-label="Screen size"><button data-width="390">Phone</button><button data-width="820">Tablet</button><button data-width="1440">Computer</button></div><button class="round" data-close aria-label="Close">${icon(X)}</button></header><div class="stage"></div></dialog>`;
+<dialog id="review" aria-labelledby="review-title"><header><h2 id="review-title"></h2><button class="round" data-close aria-label="Close">${icon(X)}</button></header><ul></ul><div class="finish"><button class="quiet" id="discard">Undo everything</button><button class="pill" id="confirm"></button></div></dialog>
+<dialog id="preview" aria-label="Try the website"><header><div class="devices" role="group" aria-label="Screen size"><button data-width="390">Phone</button><button data-width="820">Tablet</button><button data-width="1440">Computer</button></div><button class="round" data-close aria-label="Close">${icon(X)}</button></header><div class="stage"></div></dialog>`;
   const editor = $("#editor");
 
+  /* Telling the person what is going on */
+
   let fade;
-  function toast(text, bad = false) {
-    const box = $("#toast");
-    box.textContent = text;
+  function toast(text, { bad = false, action, run } = {}) {
+    const box = $("#toast"),
+      button = box.querySelector("button");
+    box.querySelector("span").textContent = text;
+    button.hidden = !action;
+    button.textContent = action ?? "";
+    button.onclick = () => {
+      box.className = "";
+      run();
+    };
     box.className = bad ? "shown bad" : "shown";
     clearTimeout(fade);
-    fade = setTimeout(() => (box.className = ""), bad ? 9000 : 4500);
+    fade = setTimeout(() => (box.className = ""), bad || action ? 9000 : 4500);
   }
   function refresh() {
-    const changed = dirty();
+    const n = changes.length;
     $("#status").textContent = busy
       ? "Working…"
-      : changed
-        ? "Not published"
-        : "All published";
-    $("#publish").disabled = busy || !changed;
-    $("#discard").hidden = !changed;
+      : n
+        ? "Only you can see this until you publish"
+        : "Everything is published";
+    $("#publish").disabled = busy || !n;
+    $("#publish b").textContent = n || "";
+    $("#publish b").hidden = !n;
+    $("#publish").setAttribute(
+      "aria-label",
+      n ? `Check & publish ${plural(n, "change")}` : "Check & publish",
+    );
+    for (const id of ["#confirm", "#discard"]) $(id).disabled = busy;
     editor.inert = busy;
-    document.body.classList.toggle("changed", changed);
+    document.body.classList.toggle("changed", n > 0);
+    document.body.classList.toggle("comparing", comparing);
+    $("#compare").hidden = !n;
+    $("#compare").setAttribute("aria-pressed", String(comparing));
+    $$("#side [data-area]").forEach((b) => {
+      const here = changes.filter(({ group }) => group === b.dataset.area).length;
+      const mark = b.querySelector("i");
+      mark.hidden = !here;
+      mark.textContent = here;
+      mark.title = plural(here, "change");
+    });
   }
+  // Marks what is different, right where it was changed
+  function annotate() {
+    editor.querySelectorAll("[data-path]").forEach((box) => {
+      const { path } = box.dataset,
+        [group, key, i, name] = path.split(".");
+      const item = name ? content[group][key][i] : content[group];
+      const from = name ? origin.get(item) : live[group];
+      const field = name ?? key;
+      const value = item[field] ?? "",
+        old = from?.[field] ?? "";
+      const photo = field === "image" || field === "logo";
+      const moved =
+        field === "image" && from && (item.focus ?? "") !== (from.focus ?? "");
+      const edited = Boolean(from) && (value !== old || moved);
+      box.classList.toggle("edited", edited);
+      const was = box.querySelector(".was");
+      if (!was) return;
+      was.hidden = !edited;
+      if (edited)
+        was.innerHTML = `<span>${
+          photo
+            ? value === old
+              ? "You moved the part in view."
+              : `<img src="${escape(thumb(old))}" alt=""> is on the website now`
+            : `On the website now: ${quote(old)}`
+        }</span><button type="button" data-back="${path}">${icon(Undo2)}Undo</button>`;
+    });
+    editor.querySelectorAll("[data-list]").forEach((row) => {
+      const [group, key] = row.dataset.list.split(".");
+      const item = content[group][key][row.dataset.index];
+      const tag = row.querySelector(".tag");
+      const fresh = !origin.get(item);
+      const edited = changes.some((c) => c.item === item && c.kind === "edited");
+      tag.hidden = !fresh && !edited;
+      tag.textContent = fresh ? "New" : "Changed";
+    });
+    const snippet = editor.querySelector(".snippet");
+    if (snippet) {
+      snippet.querySelector("b").textContent = content.identity.pageTitle;
+      snippet.querySelector("p").textContent = content.identity.description;
+    }
+  }
+
   // Unpublished work is kept on this device, in case the page is closed
   let keeping;
   function changed() {
+    changes = compare(live, content, origin);
+    comparing = false;
     refresh();
+    annotate();
+    view.show(content);
+    tell();
     clearTimeout(keeping);
     keeping = setTimeout(() => {
       try {
-        if (dirty())
-          localStorage.setItem(saved, JSON.stringify({ version, content }));
+        if (changes.length)
+          localStorage.setItem(
+            saved,
+            JSON.stringify({
+              version,
+              content,
+              from: places(live, content, origin),
+            }),
+          );
         else localStorage.removeItem(saved);
       } catch {
         // Private browsing can refuse this. Publishing still works.
@@ -353,142 +310,300 @@ export async function admin(root) {
     try {
       return await job();
     } catch (error) {
-      toast(error.message, true);
-      if (error.status === 401) toast("Please sign in again. Your changes are kept on this device.", true);
+      toast(
+        error.status === 401
+          ? "Please sign in again. Your changes are kept on this device."
+          : error.message,
+        { bad: true },
+      );
       return false;
     } finally {
       busy = false;
       refresh();
     }
   }
-  // "photos.2.alt" inside the open part of the website
+  // "gallery.photos.2.alt" becomes the photo and "alt"
   function reach(path) {
     const keys = path.split("."),
       last = keys.pop();
-    return [keys.reduce((item, key) => item[key], content[area]), last];
+    return [keys.reduce((item, key) => item[key], content), last];
   }
-  function set(path, value) {
-    const [item, key] = reach(path);
-    item[key] = value;
-    changed();
+
+  /* The website beside the editor */
+
+  const view = createView($("#view .stage"), {
+    pictures,
+    hold: label,
+    name: (path) => {
+      const [group, key, i, name] = path.split(".");
+      return name || (key && i === undefined && !kinds[key])
+        ? label(path)
+        : key
+          ? kinds[key][i === undefined ? 1 : 0].replace(/^./, (c) => c.toUpperCase())
+          : areas[group].name;
+    },
+    moved: (route) => ($("#route").value = route),
+    pick(path, leads) {
+      const [group] = path.split(".");
+      if (comparing) {
+        // Entries may stand elsewhere in the unpublished version
+        return go(group);
+      }
+      // Back to the small view, where it has to be brought into sight again
+      const tall = document.body.classList.contains("tall");
+      if (tall) taller(false);
+      go(group, path, !tall);
+      if (leads) lead(leads);
+    },
+  });
+  const hiddenEvent = (path) => {
+    const [group, key, i] = path.split(".");
+    const item = group === "programmes" && key === "events" && content[group][key][i];
+    if (!item || item.date >= today()) return;
+    return item.date
+      ? "This date has passed, so visitors do not see this event."
+      : "Choose a date, and this event will show on the Programmes page.";
+  };
+  const inSearch = (path) =>
+    ["identity.pageTitle", "identity.description"].includes(path);
+  // The switched-off part of the home page that this belongs to, if any
+  const hiddenPart = (path) =>
+    Object.keys(switches).find(
+      (key) =>
+        content.sections[key] === "off" &&
+        (path === "sections." + key ||
+          (path + ".").startsWith(switches[key] + ".")),
+    );
+  // Where to look for a field: itself, then what it belongs to
+  function spots(path) {
+    const [group, key, i, name] = path.split(".");
+    const off = hiddenPart(path);
+    // Photos and programmes still have their own pages
+    const elsewhere = ["gallery", "activities", "festivals"].includes(off);
+    if (inSearch(path) || path === "sections") return [];
+    if (off && (group === "sections" || !elsewhere)) return [];
+    if (group === "sections") return [switches[key]];
+    if (!key && areas[group].start) return [areas[group].start];
+    if (hiddenEvent(path)) return ["programmes.eventsTitle"];
+    const list = [path];
+    if (["alt", "focus"].includes(name ?? key))
+      list.push(path.replace(/\w+$/, "image"));
+    if (name) list.push(`${group}.${key}.${i}`);
+    if (i) list.push(`${group}.${key}`);
+    if (key) list.push(group);
+    return list;
   }
+  let current = "";
+  function look(path, first) {
+    current = path;
+    tell();
+    if (!document.body.classList.contains("solo"))
+      view.locate(spots(path), first);
+  }
+  // A line under the website when something cannot be seen, and why
+  function tell(text, action, run) {
+    const box = $("#note");
+    if (comparing) {
+      text = "This is what visitors see now.";
+      action = "Back to my changes";
+      run = () => compareWith(false);
+    } else if (!text && current) {
+      const off = hiddenPart(current);
+      if (inSearch(current))
+        text = "Google shows this in its results. It is not on the page itself.";
+      else if (hiddenEvent(current)) text = hiddenEvent(current);
+      else if (off) {
+        text = `“${label("sections." + off)}” is hidden, so visitors do not see it on the home page.`;
+        action = "Show it";
+        run = () => {
+          content.sections[off] = "on";
+          changed();
+          draw();
+          look(current);
+        };
+      }
+    }
+    box.hidden = !text;
+    box.innerHTML = text
+      ? `<span>${escape(text)}</span>${action ? `<button>${action}</button>` : ""}`
+      : "";
+    if (action) box.querySelector("button").onclick = run;
+  }
+  // Links are picked, not followed, so offer where they lead
+  function lead(to) {
+    if (to === "give")
+      return tell("This button opens the Donate window.", "Show it", () =>
+        go("donations"),
+      );
+    tell(`This leads to the ${pages[to]}.`, "Open it", () => {
+      current = "";
+      tell();
+      view.open(to);
+    });
+  }
+  function compareWith(on) {
+    comparing = on;
+    refresh();
+    tell();
+    view.show(on ? live : content);
+  }
+  $("#compare").onclick = () => compareWith(!comparing);
+  $("#route").onchange = (e) => {
+    current = "";
+    tell();
+    view.open(e.target.value);
+  };
+  function device(name) {
+    view.device = name;
+    document.body.classList.toggle("computer", name === "computer");
+    $$("[data-device]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.device === name)),
+    );
+  }
+  $$("[data-device]").forEach(
+    (b) => (b.onclick = () => device(b.dataset.device)),
+  );
+  // Wide screens have room for the computer version beside the editor
+  device(innerWidth >= 1700 ? "computer" : "phone");
+  function taller(on) {
+    document.body.classList.toggle("tall", on);
+    $("#taller").setAttribute("aria-expanded", String(on));
+    view.fit();
+  }
+  $("#taller").onclick = () => {
+    taller(!document.body.classList.contains("tall"));
+    scrollTo({ top: 0, behavior: "instant" });
+  };
 
   /* Editing one part of the website */
 
   const thumb = (path) =>
     describe(path, pictures)?.files.find(([, w]) => w >= 224)?.[0] ?? path;
+  const larger = (path) =>
+    describe(path, pictures)?.files.find(([, w]) => w >= 800)?.[0] ?? path;
+  const was = '<p class="was" hidden></p>';
   function photo(path, key, item) {
+    // Pictures shown whole have no part to choose
     const cropped =
       key === "image" &&
-      !["trust", "founder"].includes(area) &&
-      !(area === "gallery" && path !== key);
+      !/^(trust|founder)\.|^gallery\.photos\./.test(path);
     const [x, y] = (item.focus || "50 50").split(" ");
-    const file = `<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" data-upload="${path}">`;
-    const src = describe(item[key], pictures)?.files.find(
-      ([, w]) => w >= 800,
-    )?.[0];
-    return `<div class="photo" data-photo="${path}">
-<button type="button" class="aim" ${cropped ? `data-aim="${path}" aria-label="Choose the part of the photo that always stays in view"` : "disabled"}><img src="${escape(src ?? item[key])}" alt="">${cropped ? `<i style="left:${x}%;top:${y}%"></i>` : ""}</button>
-<div><b>${label(area, "", key)}</b>${cropped ? "<p>Tap the most important spot, such as a face. It stays in view when the photo is cropped to fit a screen.</p>" : ""}
-<div class="choices"><label class="quiet">${icon(Upload)}Upload new${file}</label><button type="button" class="quiet" data-choose="${path}">${icon(Images)}Choose from library</button></div></div></div>`;
+    return `<div class="photo" data-path="${path}">
+<button type="button" class="aim" ${cropped ? `data-aim="${path}" aria-label="Choose the part of the photo that always stays in view"` : "disabled"}><img src="${escape(larger(item[key]))}" alt="">${cropped ? `<i style="left:${x}%;top:${y}%"></i>` : ""}</button>
+<div><b>${label(path)}</b>
+<div class="choices"><label class="pill">${icon(Upload)}Replace photo<input type="file" accept="${formats}" data-upload="${path}"></label><button type="button" class="quiet" data-choose="${path}">${icon(Images)}Use one from the library</button></div>${cropped ? "<p>Tap the most important spot, such as a face. It stays in view when a screen crops the photo.</p>" : ""}${was}</div></div>`;
   }
-  function field(path, key, item, list = "") {
+  const toggle = (key, text) =>
+    `<label class="switch" data-path="sections.${key}"><span>${text}</span><input type="checkbox" role="switch" name="sections.${key}" ${content.sections[key] === "on" ? "checked" : ""}></label>`;
+  function field(path, item) {
+    const key = path.split(".").at(-1);
     if (key === "focus") return "";
     if (key === "image" || key === "logo") return photo(path, key, item);
     const value = item[key] ?? "";
-    if (area === "sections")
-      return `<label class="switch"><span>${label(area, "", key)}</span><input type="checkbox" role="switch" name="${path}" ${value === "on" ? "checked" : ""}></label>`;
     const long =
       ["description", "quote", "address", "note", "empty", "festivalsNote"].includes(key) ||
-      (list === "slides" && key === "title");
+      /^homepage\.slides\.\d+\.title$/.test(path);
     const type =
       { date: "date", email: "email", phone: "tel", mapUrl: "url" }[key] ??
       "text";
-    const hint = named(hints, area, list, key);
+    const help = hint(path);
     const id = "f-" + path.replaceAll(".", "-");
-    const shared = `id="${id}" name="${path}" ${hint ? `aria-describedby="${id}-hint"` : ""}`;
-    return `<div class="field"><label for="${id}">${label(area, list, key)}${blank(area, key) ? " <small>optional</small>" : ""}</label>${
+    const shared = `id="${id}" name="${path}" ${help ? `aria-describedby="${id}-hint"` : ""}`;
+    return `<div class="field" data-path="${path}"><label for="${id}">${label(path)}${blank(path.split(".")[0], key) ? " <small>optional</small>" : ""}</label>${
       long
-        ? `<textarea ${shared} rows="${key === "description" ? 4 : 2}">${escape(value)}</textarea>`
+        ? `<textarea ${shared} rows="${key === "description" || key === "quote" ? 3 : 2}">${escape(value)}</textarea>`
         : `<input type="${type}" ${shared} value="${escape(value)}">`
-    }${hint ? `<small id="${id}-hint">${hint}</small>` : ""}</div>`;
+    }${help ? `<small id="${id}-hint">${help}</small>` : ""}${was}</div>`;
   }
   function entry(key, item, i, items) {
-    const open = unfolded.has(item);
-    const heading =
-      (item.title ?? item.name ?? item.alt ?? "").replace(/\s+/g, " ") ||
-      `New ${lists[key]}`;
-    const detail =
-      key === "slides"
-        ? (places[i] ?? "Before the gallery")
-        : key === "events" && item.date
-          ? new Date(item.date + "T12:00").toLocaleDateString("en-IN", {
-              dateStyle: "long",
-            })
-          : (item.season ?? item.location ?? "");
+    const path = `${area}.${key}.${i}`,
+      open = opened === item,
+      one = kinds[key][0];
+    const [title, detail] = summary(key, item, i);
     const act = (name, symbol, text, off) =>
-      `<button type="button" class="round" data-act="${name}" aria-label="${text}" title="${text}" ${off ? "disabled" : ""}>${icon(symbol)}</button>`;
-    return `<li data-list="${key}" data-index="${i}" class="${open ? "open" : ""}"><div class="entry">
-<button type="button" class="unfold" aria-expanded="${open}">${item.image ? `<img src="${escape(thumb(item.image))}" alt="" loading="lazy">` : ""}<span><b>${escape(heading)}</b>${detail && `<small>${escape(detail)}</small>`}</span>${icon(ChevronDown)}</button>
-<div class="tools">${act("up", ArrowUp, "Move up", !i)}${act("down", ArrowDown, "Move down", i === items.length - 1)}${act("remove", Trash2, "Remove", items.length === 1 && !optional(key))}</div></div>
+      `<button type="button" class="quiet" data-act="${name}" ${off ? "disabled" : ""}>${icon(symbol)}${text}</button>`;
+    return `<li data-list="${area}.${key}" data-index="${i}" class="${open ? "open" : ""}">
+<button type="button" class="unfold" aria-expanded="${open}">${item.image ? `<img src="${escape(thumb(item.image))}" alt="" loading="lazy">` : ""}<span><b>${escape(title)}</b>${detail && `<small>${escape(detail)}</small>`}</span><em class="tag" hidden></em>${icon(open ? ChevronDown : PencilLine)}</button>
 ${
   open
     ? `<div class="fields">${Object.keys(template(area, key))
-        .map((k) => field(`${key}.${i}.${k}`, k, item, key))
-        .join("")}</div>`
+        .map((name) => field(`${path}.${name}`, item))
+        .join(
+          "",
+        )}<div class="tools">${act("up", ArrowUp, "Move up", !i)}${act("down", ArrowDown, "Move down", i === items.length - 1)}${act("remove", Trash2, "Remove " + one, items.length === 1 && !optional(key))}</div></div>`
     : ""
 }</li>`;
   }
   function collection(key, items) {
-    const one = lists[key];
+    const [one, many] = kinds[key];
     const add =
       key === "photos"
-        ? `<label class="pill">${icon(Upload)}Add photos<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" data-add-photos="${key}"></label><button type="button" class="quiet" data-add-existing="${key}">${icon(Images)}Add from library</button>`
-        : `<button type="button" class="pill" data-add="${key}">${icon(Plus)}Add ${/^[aeiou]/.test(one) ? "an" : "a"} ${one}</button>`;
+        ? `<label class="pill">${icon(Upload)}Add photos<input type="file" multiple accept="${formats}" data-add-photos="${key}"></label><button type="button" class="quiet" data-add-existing="${key}">${icon(Images)}Add from library</button>`
+        : `<button type="button" class="pill" data-add="${key}">${icon(Plus)}Add ${a(one)}</button>`;
     const none = {
-      events: "No upcoming events. Add one and it appears on the Programmes page.",
-      reviews: "No reviews, so this part of the home page is hidden.",
-      festivals: "No festivals, so this part of the website is hidden.",
+      events: "No upcoming events. The page asks visitors to call instead.",
+      reviews: "No reviews, so visitors do not see this part.",
+      festivals: "No festivals, so visitors do not see this part.",
     }[key];
-    return `<section class="collection"><header><h2>${key === "slides" ? "Pictures" : words(key)} <small>${items.length}</small></h2><div class="choices">${add}</div></header>
+    return `<section class="collection ${key === "photos" ? "tiled" : ""}"><header><h2>${many} <small>${items.length}</small></h2><div class="choices">${add}</div></header>
 ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join("")}</ul>` : `<p class="empty">${none}</p>`}</section>`;
   }
+  // Single fields that are not named in a group, folded away under the rest
+  function smaller(key) {
+    const known = (areas[key].groups ?? []).flatMap(([, keys]) => keys);
+    return Object.entries(content[key])
+      .filter(
+        ([name, value]) =>
+          !Array.isArray(value) &&
+          !known.includes(name) &&
+          name !== "focus" &&
+          !unused.includes(`${key}.${name}`),
+      )
+      .map(([name]) => name);
+  }
   function edit() {
-    const [title, , , about] = areas[area];
-    const values = Object.entries(content[area]);
-    const single = values.filter(([, v]) => !Array.isArray(v)),
-      many = values.filter(([, v]) => Array.isArray(v));
-    // Lists come first where they are what people come to change
-    const card = `<section class="card">${single.map(([key]) => field(key, key, content[area])).join("")}</section>`;
-    const rows = many.map(([key, items]) => collection(key, items));
+    const { name, about, groups = [], shown = [] } = areas[area];
+    const card = (heading, keys) =>
+      `<section class="card">${heading && `<h2>${heading}</h2>`}${keys.map((key) => field(`${area}.${key}`, content[area])).join("")}${
+        keys.includes("pageTitle")
+          ? `<div class="snippet"><small>How it looks in Google</small><span>${location.host}</span><b></b><p></p></div>`
+          : ""
+      }</section>`;
+    const rows = Object.entries(content[area])
+      .filter(([, value]) => Array.isArray(value))
+      .map(([key, items]) => collection(key, items));
     if (area === "programmes") rows.unshift(rows.pop());
-    editor.innerHTML = `<h1>${title}</h1><p class="about">${about}</p>${
-      rows.length
-        ? rows.join("") +
-          `<h2 class="other">Words${single.some(([k]) => k === "image") ? " and picture" : ""} on this part</h2>` +
-          card
-        : card
+    const rest = area === "sections" ? [] : smaller(area);
+    editor.innerHTML = `<h1>${name}</h1><p class="about">${about}</p>${
+      area === "sections"
+        ? `<section class="card">${Object.keys(switches)
+            .map((key) => toggle(key, label("sections." + key)))
+            .join("")}</section>`
+        : shown.length
+          ? `<section class="card shown">${shown.map((key) => toggle(key, shown.length > 1 || area === "contact" ? `Show “${label("sections." + key)}” on the home page` : "Show this part on the home page")).join("")}</section>`
+          : ""
+    }${rows.join("")}${groups.map(([heading, keys]) => card(heading, keys)).join("")}${
+      rest.length
+        ? `<details class="card more" ${spread.has(area) ? "open" : ""}><summary>Headings and link words${icon(ChevronDown)}</summary>${rest.map((key) => field(`${area}.${key}`, content[area])).join("")}</details>`
+        : ""
     }`;
   }
 
   /* The other screens */
 
-  const jump = (key, text, symbol) =>
-    `<button data-area="${key}" class="tile">${icon(symbol)}<b>${text}</b></button>`;
   function overview() {
-    const today = new Date().toLocaleDateString("sv-SE", {
-      timeZone: "Asia/Kolkata",
-    });
-    const next = content.programmes.events
-      .filter((e) => e.date >= today)
-      .sort((a, b) => a.date.localeCompare(b.date))[0];
-    editor.innerHTML = `<h1>What would you like to change?</h1><p class="about">Nothing on the website changes until you press Publish.</p>
-<div class="tiles">${jump("programmes", "Add an event", CalendarDays)}${jump("gallery", "Add photos", Images)}${jump("reviews", "Add a review", MessagesSquare)}${jump("contact", "Change timings or phone", Phone)}${jump("homepage", "Change the main pictures", DoorOpen)}${jump("sections", "Show or hide a section", Eye)}</div>
-<section class="card facts"><p><b>Next event</b>${next ? `${escape(next.title || "Untitled")}, ${escape(next.date)}` : "None planned"}</p><p><b>Opening hours</b>${escape(content.contact.days)}, ${escape(content.contact.hours)}</p><p><b>Gallery</b>${content.gallery.photos.length} photos</p><p><b>Reviews</b>${content.reviews.reviews.length}</p></section>`;
+    const jump = (key, text, detail) =>
+      `<button data-area="${key}" class="tile">${icon(areas[key].symbol)}<b>${text}</b><small>${detail}</small></button>`;
+    const n = changes.length;
+    editor.innerHTML = `<h1>What would you like to change?</h1>
+<p class="tip">${icon(MousePointerClick)}<span><b>Tap any words or photo on your website</b> to change them. Or choose something here.</span></p>
+${n ? `<section class="card waiting"><p><b>${plural(n, "change")} not published yet.</b> Visitors still see the website as it was.</p><button class="pill" data-check>See ${n === 1 ? "it" : "them"}</button></section>` : ""}
+<div class="tiles">${jump("reviews", "Reviews", "Add or change what devotees say")}${jump("gallery", "Photos", "Add, replace or remove photos")}${jump("programmes", "Events", "Announce a puja or festival")}${jump("contact", "Timings & phone", "Opening hours, phone, address")}${jump("homepage", "Main pictures", "The large pictures and their words")}${jump("sections", "Show or hide", "Switch parts on or off")}</div>
+<ol class="steps"><li><b>Change</b>The website beside this updates as you type.</li><li><b>Check</b>See every change, before and after.</li><li><b>Publish</b>Only then do visitors see it.</li></ol>`;
   }
-  const inUse = (path) => JSON.stringify(content).includes(`"${path}"`);
+  const inUse = (path) => JSON.stringify([content, live]).includes(`"${path}"`);
   async function photos() {
-    editor.innerHTML = `<h1>Photo library</h1><p class="about">Every photo you can use on the website. Anyone can open an uploaded photo, so add only photos that may be public.</p><div class="choices"><label class="pill">${icon(Upload)}Upload photos<input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif" data-add-photos=""></label></div><div class="grid"></div>`;
+    editor.innerHTML = `<h1>Photo library</h1><p class="about">Every photo you can use. To put one on the website, open Gallery photos or tap a photo on your website. Anyone can open an uploaded photo, so add only photos that may be public.</p><div class="choices"><label class="pill">${icon(Upload)}Upload photos<input type="file" multiple accept="${formats}" data-add-photos=""></label></div><div class="grid"></div>`;
     const paths = await work(() => request("images"));
     if (area !== "library" || !paths) return;
     editor.querySelector(".grid").innerHTML = paths
@@ -499,7 +614,7 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
       .join("");
   }
   async function history() {
-    editor.innerHTML = `<h1>Earlier versions</h1><p class="about">Each time someone publishes, the website is kept here. Bring one back, check it in Preview, then publish it.</p><section class="card"><ul class="plain"></ul></section>`;
+    editor.innerHTML = `<h1>Earlier versions</h1><p class="about">Every time someone publishes, the website is kept here. If you bring one back, you first see what would change. Nothing is public until you publish it.</p><section class="card"><ul class="plain"></ul></section>`;
     const versions = await work(() => request("history"));
     if (area !== "history" || !versions) return;
     const row = (v, text) =>
@@ -532,17 +647,60 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
       .join("");
   }
   const screens = { overview, library: photos, history, people: team };
-  const draw = () => (screens[area] ?? edit)();
-  function go(key) {
+  function draw() {
+    (screens[area] ?? edit)();
+    annotate();
+  }
+  // Opens a part of the website. `path` is the field to go to, and `picked`
+  // means the person is already looking at it on the website.
+  function go(key, path, picked = false) {
     area = key;
+    opened = undefined;
+    if (comparing) compareWith(false);
     $("#toast").className = "";
+    if (path) {
+      const [, list, i] = path.split(".");
+      if (i !== undefined) opened = content[key][list][i];
+      else if (area !== "sections" && smaller(key).includes(list)) spread.add(key);
+    }
+    document.body.classList.toggle("solo", ["library", "history", "people"].includes(key));
+    document.body.classList.toggle("home", key === "overview");
     $$("#side [data-area]").forEach((b) => {
       if (b.dataset.area === key) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
     });
     side(false);
     draw();
+    if (path) return goTo(path, picked);
     scrollTo({ top: 0, behavior: "instant" });
+    if (key === "overview") {
+      current = "";
+      tell();
+      view.open("");
+    } else look(key, areas[key].route);
+  }
+  let picking = false;
+  function goTo(path, picked) {
+    const box =
+      editor.querySelector(`[data-path="${path}"]`) ??
+      editor.querySelector(".open");
+    if (!picked) look(path);
+    else {
+      current = path;
+      tell();
+    }
+    if (!box) return;
+    box.scrollIntoView({ block: "center", behavior: "instant" });
+    box.classList.remove("here");
+    void box.offsetWidth;
+    box.classList.add("here");
+    // On a touch screen the keyboard would cover what was just picked
+    if (matchMedia("(pointer: coarse)").matches) return;
+    picking = true;
+    (box.querySelector("input:not([type=file]), textarea, .aim:not(:disabled), .pill input") ?? box).focus({
+      preventScroll: true,
+    });
+    picking = false;
   }
   function side(open) {
     document.body.classList.toggle("side", open);
@@ -558,8 +716,8 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
       for (const file of files) {
         toast(
           files.length > 1
-            ? `Uploading ${done + 1} of ${files.length}…`
-            : "Uploading…",
+            ? `Uploading photo ${done + 1} of ${files.length}…`
+            : "Uploading the photo…",
         );
         each(await upload(file));
         done++;
@@ -569,7 +727,7 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
       toast(
         area === "library"
           ? "Added to the library."
-          : "Added. Press Publish to show it on the website.",
+          : "Added. Visitors see it once you publish.",
       );
     return done;
   }
@@ -579,6 +737,7 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
     if ("focus" in item) item.focus = "";
     changed();
     draw();
+    look(path);
   }
   function choose(done) {
     work(() => request("images")).then((paths) => {
@@ -599,54 +758,61 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
       box.showModal();
     });
   }
-  function addPhoto(key, path) {
-    const item = { image: path, alt: "" };
-    content[area][key].push(item);
-    return item;
+  function added(key, items) {
+    content[area][key].push(...items);
+    changed();
+    const i = content[area][key].indexOf(items[0]);
+    go(area, `${area}.${key}.${i}.${Object.keys(template(area, key))[key === "photos" ? 1 : 0]}`);
   }
 
   /* Everything that can be pressed or typed in the editor */
 
   editor.oninput = ({ target }) => {
     if (!target.name || target.closest("form") || target.type === "file") return;
-    set(
-      target.name,
+    const [item, key] = reach(target.name);
+    item[key] =
       target.type === "checkbox"
         ? target.checked
           ? "on"
           : "off"
-        : target.value,
-    );
+        : target.value;
     target.closest(".field")?.classList.remove("wrong");
-    // Keep the folded heading in step with what is typed
+    // Keep the entry's heading in step with what is typed
     const row = target.closest("[data-list]");
-    if (/\.(title|name|alt)$/.test(target.name) && row) {
-      const item = content[area][row.dataset.list][row.dataset.index];
-      const text = item.title ?? item.name ?? item.alt;
-      row.querySelector(".unfold b").textContent =
-        text || `New ${lists[row.dataset.list]}`;
+    if (row) {
+      const [title, detail] = summary(row.dataset.list.split(".")[1], item, Number(row.dataset.index));
+      row.querySelector(".unfold b").textContent = title;
+      const small = row.querySelector(".unfold small");
+      if (small) small.textContent = detail;
     }
+    const seen = target.type === "date" || target.type === "checkbox";
+    changed();
+    if (seen) look(target.name);
   };
+  // Shows a field on the website as soon as someone goes to it
+  editor.addEventListener("focusin", ({ target }) => {
+    const path = target.closest("[data-path]")?.dataset.path;
+    if (!path || picking || path === current || target.type === "checkbox") return;
+    look(path);
+  });
+  editor.addEventListener(
+    "toggle",
+    ({ target }) => {
+      if (target.open) spread.add(area);
+      else spread.delete(area);
+    },
+    true,
+  );
   editor.onchange = async ({ target }) => {
     const files = [...(target.files ?? [])];
     if (!files.length) return;
     if (target.dataset.upload)
       return uploadAll(files, (src) => place(target.dataset.upload, src));
     const key = target.dataset.addPhotos;
-    let first;
-    await uploadAll(files, (src) => {
-      if (!key) return;
-      const item = addPhoto(key, src);
-      first ??= item;
-      changed();
-    });
-    draw();
-    if (first)
-      editor
-        .querySelector(
-          `[data-list="${key}"][data-index="${content[area][key].indexOf(first)}"]`,
-        )
-        ?.scrollIntoView({ block: "center" });
+    const items = [];
+    await uploadAll(files, (src) => items.push({ image: src, alt: "" }));
+    if (!key) return draw();
+    if (items.length) added(key, items);
   };
   function aim(button, x, y) {
     const within = (n) => Math.round(Math.min(100, Math.max(0, n)));
@@ -678,6 +844,17 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
     if (!b) return;
     const { dataset: d } = b;
     if (d.area) return go(d.area);
+    if ("check" in d) return check();
+    if (d.back) {
+      const [item, key] = reach(d.back);
+      const [group, , i] = d.back.split(".");
+      const from = i === undefined ? live[group] : origin.get(item);
+      item[key] = from[key] ?? "";
+      if (key === "image" && (from.focus || item.focus)) item.focus = from.focus ?? "";
+      changed();
+      draw();
+      return look(d.back);
+    }
     if (d.aim) {
       // Keyboard presses carry no position. The arrow keys move the point.
       if (!e.detail) return;
@@ -690,30 +867,16 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
     }
     if (d.choose) return choose((src) => place(d.choose, src));
     if (d.addExisting)
-      return choose((src) => {
-        unfolded.add(addPhoto(d.addExisting, src));
-        changed();
-        draw();
-        editor
-          .querySelector(`[data-list="${d.addExisting}"]:last-child`)
-          .scrollIntoView({ block: "center" });
-      });
-    if (d.add) {
-      const item = Object.fromEntries(
-        Object.entries(template(area, d.add)).map(([key, value]) => [
-          key,
-          key === "image" ? value : "",
-        ]),
-      );
-      content[area][d.add].push(item);
-      unfolded.add(item);
-      changed();
-      draw();
-      const row = editor.querySelector(`[data-list="${d.add}"]:last-child`);
-      row.scrollIntoView({ block: "center" });
-      row.querySelector("[name]")?.focus({ preventScroll: true });
-      return;
-    }
+      return choose((src) => added(d.addExisting, [{ image: src, alt: "" }]));
+    if (d.add)
+      return added(d.add, [
+        Object.fromEntries(
+          Object.entries(template(area, d.add)).map(([key, value]) => [
+            key,
+            key === "image" ? value : "",
+          ]),
+        ),
+      ]);
     if (d.erase) {
       if (!confirm("Delete this photo for good? This cannot be undone.")) return;
       const done = await work(async () => {
@@ -727,9 +890,11 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
       const old = await work(() => request("history/" + d.restore));
       if (!old) return;
       content = old;
+      origin = trace(live, content);
       changed();
       go("overview");
-      return toast("Brought back. Check it in Preview, then press Publish.");
+      if (changes.length) return check();
+      return toast("That version is the same as the website now.");
     }
     if (d.revoke) {
       if (!confirm(`Remove access for ${d.revoke}?`)) return;
@@ -738,35 +903,43 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
     }
     const row = b.closest("[data-list]");
     if (!row) return;
-    const key = row.dataset.list,
+    const key = row.dataset.list.split(".")[1],
       i = Number(row.dataset.index),
       items = content[area][key],
       item = items[i];
     if (b.matches(".unfold")) {
-      if (unfolded.has(item)) unfolded.delete(item);
-      else unfolded.add(item);
+      opened = opened === item ? undefined : item;
       draw();
-      return editor
-        .querySelector(`[data-list="${key}"][data-index="${i}"] .unfold`)
-        .focus({ preventScroll: true });
+      const now = editor.querySelector(`[data-list="${area}.${key}"][data-index="${i}"]`);
+      now.scrollIntoView({ block: "nearest", behavior: "instant" });
+      now.querySelector(".unfold").focus({ preventScroll: true });
+      return look(`${area}.${key}.${i}`);
     }
     if (d.act === "remove") {
-      if (!confirm("Remove this from the website when you publish?")) return;
       items.splice(i, 1);
+      opened = undefined;
       changed();
-      return draw();
+      draw();
+      look(`${area}.${key}`);
+      return toast(`Removed. Visitors still see this ${kinds[key][0]} until you publish.`, {
+        action: "Undo",
+        run() {
+          items.splice(i, 0, item);
+          changed();
+          go(row.dataset.list.split(".")[0], `${row.dataset.list}.${i}`);
+        },
+      });
     }
     const to = i + (d.act === "up" ? -1 : 1);
     [items[i], items[to]] = [items[to], items[i]];
     changed();
     draw();
-    const moved = editor.querySelector(
-      `[data-list="${key}"][data-index="${to}"]`,
-    );
-    moved.scrollIntoView({ block: "nearest" });
+    const moved = editor.querySelector(`[data-list="${area}.${key}"][data-index="${to}"]`);
+    moved.scrollIntoView({ block: "center", behavior: "instant" });
     moved
       .querySelector(`[data-act="${d.act}"]:not(:disabled), .unfold`)
       .focus({ preventScroll: true });
+    look(`${area}.${key}.${to}`);
   };
   editor.onsubmit = async (e) => {
     e.preventDefault();
@@ -786,19 +959,168 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
     draw();
   };
 
-  /* Preview and publishing */
+  /* Checking every change, then publishing */
+
+  const list = $("#review ul");
+  // One value as a person would see it: a photo, a state or the words
+  function shown(row, group, side, item) {
+    const value = row[side];
+    if (row.key === "image" || row.key === "logo")
+      return `<img src="${escape(larger(value))}" alt="">`;
+    if (row.key === "focus")
+      return `<img class="cut" src="${escape(larger(item.image))}" alt="" style="object-position:${(value || "50 50").split(" ").join("% ")}%">`;
+    if (group === "sections") return value === "on" ? "Shown" : "Hidden";
+    if (row.key === "date") return value ? day(value) : "<i>No date</i>";
+    if (!value) return "<i>Empty</i>";
+    if (!row.before || !row.after) return escape(value);
+    return differ(row.before, row.after)
+      [side === "before" ? 0 : 1].map(([text, differs]) =>
+        differs ? `<mark>${escape(text)}</mark>` : escape(text),
+      )
+      .join("");
+  }
+  const pair = (before, after) =>
+    `<div class="pair"><div><small>On the website now</small>${before}</div><div><small>After you publish</small>${after}</div></div>`;
+  function card(change, i) {
+    const { kind, group, list: key, item, rows, path } = change;
+    const one = key && kinds[key][0];
+    const heading = {
+      added: () => `New ${one}`,
+      removed: () => `Remove this ${one}`,
+      moved: () => `New order of the ${kinds[key][1].toLowerCase()}`,
+      edited: () => {
+        if (group === "sections") return `“${label(path)}” on the home page`;
+        if (!key) return label(path);
+        const from = origin.get(item);
+        return key === "photos"
+          ? "Photo"
+          : one.replace(/^./, (c) => c.toUpperCase()) +
+              ": " +
+              escape(key === "reviews" ? from.name : from.title.replace(/\s+/g, " "));
+      },
+    }[kind]();
+    const whole = () =>
+      `<div class="whole">${Object.entries(item)
+        .filter(([name, value]) => value && name !== "focus")
+        .map(([name, value]) =>
+          name === "image"
+            ? `<img src="${escape(larger(value))}" alt="">`
+            : `<p><small>${label(`${group}.${key}.${name}`)}</small>${escape(name === "date" ? day(value) : value)}</p>`,
+        )
+        .join("")}</div>`;
+    const order = (items) =>
+      `<ol class="${items[0].image ? "thumbs" : ""}">${items.map((one, i) => `<li>${one.image ? `<img src="${escape(thumb(one.image))}" alt="">` : escape(summary(key, one, i)[0])}</li>`).join("")}</ol>`;
+    const inside =
+      kind === "moved"
+        ? pair(order(change.before), order(change.after))
+        : kind === "edited"
+          ? rows
+              .map(
+                (row) =>
+                  (key || rows.length > 1 ? `<h4>${label(`${group}.${key ? key + "." : ""}${row.key}`)}</h4>` : "") +
+                  pair(
+                    shown(row, group, "before", key ? origin.get(item) : live[group]),
+                    shown(row, group, "after", item ?? content[group]),
+                  ),
+              )
+              .join("")
+          : whole();
+    const mark = { added: "New", removed: "Removed", moved: "Moved", edited: "Changed" }[kind];
+    return `<li class="${kind}"><div class="top-line"><div><small>${areas[group].name}</small><h3>${heading}</h3></div><em class="tag">${mark}</em></div>${inside}
+<div class="choices"><button class="quiet" data-undo="${i}">${icon(Undo2)}Undo this</button>${kind === "removed" || inSearch(path) || hiddenPart(path) ? "" : `<button class="quiet" data-show="${path}">${icon(Eye)}Show on the website</button>`}</div></li>`;
+  }
+  function check() {
+    try {
+      validate(content);
+    } catch (error) {
+      if (error.at) return point(error.at);
+      throw error;
+    }
+    fill();
+    if (!$("#review").open) $("#review").showModal();
+    list.scrollTop = 0;
+  }
+  function fill() {
+    const n = changes.length;
+    $("#review-title").textContent = `${plural(n, "change")} to check`;
+    $("#confirm").textContent = `Publish ${plural(n, "change")}`;
+    list.innerHTML = changes.map(card).join("");
+  }
+  $("#publish").onclick = check;
+  list.onclick = (e) => {
+    const { undo, show } = e.target.closest("button")?.dataset ?? {};
+    if (show) {
+      $("#review").close();
+      return go(show.split(".")[0], show);
+    }
+    if (undo === undefined) return;
+    changes[undo].undo();
+    changed();
+    go(area);
+    if (changes.length) return fill();
+    $("#review").close();
+    toast("Undone. The website stays as it was.");
+  };
+  // Opens the field that stops the website from being published
+  function point([group, key, i, name]) {
+    const path = [group, key, i, name].filter((k) => k !== undefined).join(".");
+    go(group, path);
+    const box = editor.querySelector(`[data-path="${path}"]`);
+    box?.classList.add("wrong");
+    box?.querySelector("input, textarea")?.focus({ preventScroll: true });
+    toast(
+      `Before you publish, fill in “${label(path)}”. It is empty or not written in the right way.`,
+      { bad: true },
+    );
+  }
+  $("#confirm").onclick = async () => {
+    const sent = structuredClone(content);
+    const done = await work(async () => {
+      const result = await request("site", { version, content: sent }, "PUT");
+      version = result.version;
+      return true;
+    });
+    $("#review").close();
+    if (!done) return;
+    live = sent;
+    origin = trace(live, content);
+    changed();
+    forget();
+    go(area);
+    toast("Published. Visitors see it now.", {
+      action: "Open the website",
+      run: () => open("/", "_blank", "noopener"),
+    });
+    // Asks for each page once, so the next visitor finds it ready
+    for (const path of ["/", "/visit", "/programmes", "/gallery"])
+      fetch(path).catch(() => {});
+  };
+  $("#discard").onclick = async () => {
+    if (!confirm("Undo every change since the last publish?")) return;
+    const now = await work(() => request("site"));
+    $("#review").close();
+    if (!now) return;
+    ({ version, content: live } = now);
+    content = structuredClone(live);
+    origin = trace(live, content);
+    changed();
+    forget();
+    go(area);
+  };
+
+  /* Trying the whole website as a visitor */
 
   const box = $("#preview"),
     stage = box.querySelector(".stage");
-  let wide = innerWidth < 700 ? 390 : 1440;
+  let wide = innerWidth < 700 ? 390 : innerWidth < 900 ? 820 : 1440;
   function fit() {
     const frame = stage.firstElementChild;
     if (!frame) return;
-    const room = stage.getBoundingClientRect();
-    const scale = Math.min(1, room.width / wide);
+    const space = stage.getBoundingClientRect();
+    const scale = Math.min(1, space.width / wide);
     // Phones and tablets keep a natural height; everything else fills the room
     const height = Math.min(
-      room.height / scale,
+      space.height / scale,
       { 390: 844, 820: 1180 }[wide] ?? Infinity,
     );
     Object.assign(frame.style, {
@@ -813,10 +1135,11 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
       );
   }
   function show(path) {
-    // Read by the page inside the frame
-    window.preview = { content, pictures, path };
     const frame = document.createElement("iframe");
     frame.title = "The website with your changes";
+    frame.show = {
+      html: page(path.split(/[/#]/)[1], content, false, pictures).html,
+    };
     frame.src = "/preview" + (path.includes("#") ? path.slice(path.indexOf("#")) : "");
     frame.onload = () => {
       const inside = frame.contentDocument;
@@ -836,7 +1159,7 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
     if (!box.open) box.showModal();
     fit();
   }
-  $("#look").onclick = () => show(areas[area][2] ?? "/");
+  $("#look").onclick = () => show("/" + $("#route").value);
   box.onclick = (e) => {
     const chosen = e.target.closest("[data-width]");
     if (!chosen) return;
@@ -849,61 +1172,16 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
     (b) => (b.onclick = () => b.closest("dialog").close()),
   );
 
-  // Opens the field that stops the website from being published
-  function point([group, key, i, name]) {
-    if (i !== undefined) unfolded.add(content[group][key][i]);
-    go(group);
-    const path = [key, i, name].filter((k) => k !== undefined).join(".");
-    const input = editor.querySelector(`[name="${path}"]`);
-    input?.closest(".field").classList.add("wrong");
-    input?.scrollIntoView({ block: "center" });
-    input?.focus({ preventScroll: true });
-    const list = i === undefined ? "" : key;
-    toast(
-      `Please check “${label(group, list, name ?? key)}”. It is empty or not written in the right way.`,
-      true,
-    );
-  }
-  $("#publish").onclick = async () => {
-    try {
-      validate(content);
-    } catch (error) {
-      if (error.at) return point(error.at);
-      throw error;
-    }
-    const sent = structuredClone(content);
-    const done = await work(async () => {
-      const result = await request("site", { version, content: sent }, "PUT");
-      version = result.version;
-      return true;
-    });
-    if (!done) return;
-    live = sent;
-    forget();
-    refresh();
-    toast("Published. The website is up to date.");
-    // Asks for each page once, so the next visitor finds it ready
-    for (const path of ["/", "/visit", "/programmes", "/gallery"])
-      fetch(path).catch(() => {});
-    if (area === "history") draw();
-  };
-  $("#discard").onclick = async () => {
-    if (!confirm("Discard every change since the last publish?")) return;
-    const now = await work(() => request("site"));
-    if (!now) return;
-    ({ version, content: live } = now);
-    content = structuredClone(live);
-    forget();
-    refresh();
-    draw();
-  };
   $("#leave").onclick = async () => {
-    if (dirty() && !confirm("Sign out and discard your unpublished changes?"))
+    if (
+      changes.length &&
+      !confirm("Sign out and lose your unpublished changes?")
+    )
       return;
     if ((await work(async () => (await request("logout", {}), true))) === false)
       return;
+    changes = [];
     forget();
-    live = content;
     location.reload();
   };
   $(".burger").onclick = () => side(!document.body.classList.contains("side"));
@@ -916,7 +1194,7 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
   });
   addEventListener("keydown", (e) => e.key === "Escape" && side(false));
   addEventListener("beforeunload", (e) => {
-    if (dirty()) e.preventDefault();
+    if (changes.length) e.preventDefault();
   });
 
   let draft;
@@ -928,11 +1206,15 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
   if (draft?.version === version) {
     // Fills in anything the website has gained since
     content = complete({ content: draft.content });
-    toast("Your unpublished changes from last time are here.");
-  } else if (draft) {
-    localStorage.removeItem(saved);
-    toast("Someone published since your last visit, so your old unpublished changes were cleared.", true);
-  }
-  refresh();
+    origin = trace(live, content, draft.from);
+  } else if (draft) localStorage.removeItem(saved);
+  changed();
   go("overview");
+  if (draft && draft.version !== version)
+    toast(
+      "Someone published since your last visit, so your old unpublished changes were cleared.",
+      { bad: true },
+    );
+  else if (changes.length)
+    toast("Your unpublished changes from last time are here.");
 }

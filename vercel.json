@@ -4,6 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "trailingSlash": false,
+  "regions": ["dub1"],
   "functions": {
     "api/index.js": { "includeFiles": "built.json", "maxDuration": 30 }
   },

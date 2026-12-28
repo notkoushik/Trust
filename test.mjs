@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
 import { randomBytes } from "node:crypto";
+import { compare, differ, places, trace } from "./changes.js";
 import { complete, defaults, validate } from "./content.js";
 
 const url = "http://127.0.0.1:5198";
@@ -28,6 +29,8 @@ function host(port, env = {}, args = []) {
           PORT: port,
           HOST: "127.0.0.1",
           ASHRAM_DATA: data,
+          // Never the real one, even when .env names it
+          DATABASE_URL: "",
           ADMIN_EMAIL: email,
           ADMIN_PASSWORD: firstPassword,
           ...env,
@@ -48,17 +51,19 @@ function host(port, env = {}, args = []) {
   };
 }
 const disk = host(5198);
-// Vercel's own storage library, talking to a stand-in for the store
+// As on Vercel, with a Postgres that lives only as long as the test
 const cloud = host(
   5199,
-  {
-    VERCEL: "1",
-    BLOB_STORE_ID: "store_test",
-    VERCEL_OIDC_TOKEN: `x.${Buffer.from(JSON.stringify({ exp: 4e9 })).toString("base64url")}.x`,
-  },
+  { VERCEL: "1", DATABASE_URL: "postgresql://test@127.0.0.1/test" },
   ["--import", "./test-store.mjs"],
 );
-// On Vercel before a store and a password have been added
+// A database that does not answer
+const lost = host(5195, {
+  VERCEL: "1",
+  DATABASE_URL: "postgresql://test@127.0.0.1:1/test",
+});
+const quiet = host(5196);
+// On Vercel before a database and a password have been added
 const bare = host(5197, { VERCEL: "1", ADMIN_EMAIL: "", ADMIN_PASSWORD: "x" });
 const errors = [];
 async function page(width = 1340, reducedMotion = "reduce") {
@@ -88,6 +93,171 @@ function content() {
   assert.equal(merged.founder.name, "Saved name");
   assert.equal(merged.founder.quote, defaults.founder.quote);
   assert.equal(complete({ version: 1, content: old }), defaults);
+}
+
+// The list of changes says exactly what is different, and each can be undone
+function differences() {
+  const live = structuredClone(defaults),
+    draft = structuredClone(live);
+  const origin = trace(live, draft);
+  const list = () => compare(live, draft, origin);
+  assert.deepEqual(list(), []);
+  const { photos } = draft.gallery,
+    { reviews } = draft.reviews;
+  draft.contact.phone = "+91 90000 00000";
+  Object.assign(photos[4], { image: "/gallery-1.jpg", focus: "10 10" });
+  photos.push({ image: "/gallery-2.jpg", alt: "" });
+  const [gone] = photos.splice(1, 1);
+  reviews.reverse();
+  assert.deepEqual(
+    list().map(({ kind, path }) => kind + " " + path),
+    [
+      "edited gallery.photos.3.image",
+      "added gallery.photos.9",
+      "removed gallery.photos",
+      "moved reviews.reviews",
+      "edited contact.phone",
+    ],
+  );
+  // The pairs survive being stored, and are found again without them
+  for (const from of [places(live, draft, origin), undefined]) {
+    const copy = structuredClone(draft);
+    assert.equal(compare(live, copy, trace(live, copy, from)).length, 5);
+  }
+  while (list().length) list()[0].undo();
+  assert.deepEqual(draft, live);
+  assert.equal(photos[1].image, gone.image);
+  const [before, after] = differ("Open all day", "Open every day");
+  assert.deepEqual(before, [["Open ", false], ["all ", true], ["day", false]]);
+  assert.deepEqual(after, [["Open ", false], ["every ", true], ["day", false]]);
+}
+
+// Every field shows where it is on the website, and everything on the website
+// leads to its field
+async function guided(width) {
+  const p = await page(width);
+  const open = async (area) => {
+    if (width < 1240) await p.click(".burger");
+    await p.click(`#side [data-area=${area}]`);
+  };
+  p.on("dialog", (d) => d.accept());
+  await p.goto(quiet.url + "/admin");
+  await p.fill("[name=email]", email);
+  await p.fill("[name=password]", firstPassword);
+  await p.click(".gate .pill");
+  await p.waitForSelector("#view iframe.ready");
+  const site = p.frameLocator("#view iframe.ready");
+  const ring = site.locator(".edit-ring:not(.hover)");
+  const areas = await p.$$eval("#side [data-area]", (all) =>
+    all.map((b) => b.dataset.area),
+  );
+  let checked = 0;
+  for (const area of areas) {
+    if (/overview|sections|library|history|people/.test(area)) continue;
+    await open(area);
+    const lists = await p.$$eval("[data-list]", (all) => [
+      ...new Set(all.map((row) => row.dataset.list)),
+    ]);
+    const look = async (name) => {
+      const field = p.locator(`[name="${name}"]`);
+      await field.focus();
+      if (/pageTitle|^identity.description/.test(name))
+        return p.waitForSelector("#note:has-text('Google')");
+      if (!(await field.inputValue())) return;
+      await p
+        .waitForFunction(
+          ([name, value]) => {
+            const view = document.querySelector("#view iframe.ready");
+            const doc = view.contentDocument;
+            const box = doc.querySelector(".edit-ring:not(.hover)");
+            if (!box || box.hidden) return false;
+            const el = doc.querySelector(`[data-edit~="${name}"]`);
+            const words = (text) => text.replace(/\s+/g, "");
+            // Where the ring is on the screen, and the part of it in sight
+            const frame = view.getBoundingClientRect(),
+              stage = view.parentElement.getBoundingClientRect(),
+              scale = frame.width / view.clientWidth,
+              r = box.getBoundingClientRect();
+            const top = Math.max(stage.top, frame.top + r.top * scale),
+              bottom = Math.min(stage.bottom, frame.top + r.bottom * scale);
+            const inside =
+              r.width > 8 &&
+              bottom - top > Math.min(r.height * scale, stage.height) * 0.75;
+            return (
+              inside &&
+              (/\.(alt|date|mapUrl|hours)$/.test(name) ||
+                words(el?.textContent ?? "").includes(words(value)))
+            );
+          },
+          [name, await field.inputValue()],
+        )
+        .catch(() => assert.fail(name + " is not shown on the website"));
+      checked++;
+    };
+    const names = () =>
+      p.$$eval("#editor [name]", (all) =>
+        all
+          .filter((el) => el.type !== "checkbox")
+          .map((el) => el.name),
+      );
+    if (await p.isVisible(".more > summary")) await p.click(".more > summary");
+    for (const name of await names()) await look(name);
+    for (const list of lists) {
+      // The last entry is the one furthest from view
+      await p.click(`[data-list="${list}"] >> nth=-1 >> .unfold`);
+      for (const name of await names())
+        if (name.startsWith(list + ".")) await look(name);
+    }
+  }
+  assert(checked > 80, checked + " fields checked");
+
+  // The other way: whatever is pressed on the website opens its field
+  await open("overview");
+  await p.selectOption("#route", "");
+  // On a phone the website is made larger to look around in it
+  const enlarge = async () => {
+    if (width < 900) await p.click("#taller");
+  };
+  for (const [place, field] of [
+    ["h1 span >> nth=0", "homepage.slides.0.title"],
+    [".about blockquote span >> nth=2", "founder.quote"],
+    [".voices li >> nth=1 >> b", "reviews.reviews.1.name"],
+    [".seva .photos img >> nth=1", "seva.photos.1.image"],
+    ["footer a[href^=tel]", "contact.phone"],
+  ]) {
+    await enlarge();
+    await site.locator(place).click();
+    await p.waitForSelector(`[data-path="${field}"].here`);
+    assert(await ring.isVisible());
+  }
+  await enlarge();
+  // A link says where it leads instead of going there
+  await site.locator(".gallery .link").click();
+  await p.click("#note button:has-text('Open it')");
+  await p.waitForFunction(
+    () => document.querySelector("#route").value === "gallery",
+  );
+  // Typing shows at once, beside what visitors see now
+  await open("reviews");
+  await p.click('[data-list="reviews.reviews"][data-index="1"] .unfold');
+  const words = '[name="reviews.reviews.1.quote"]';
+  const old = await p.inputValue(words);
+  await p.fill(words, "Newly typed words");
+  const shown = site.locator(".voices li").nth(1);
+  await shown.locator("text=Newly typed words").waitFor();
+  assert((await p.textContent(".was:visible")).includes(old));
+  await p.click("#compare");
+  await shown.locator(`text=${old}`).waitFor();
+  await p.click("#note button");
+  await shown.locator("text=Newly typed words").waitFor();
+  await p.click(".was:visible button");
+  assert.equal(await p.inputValue(words), old);
+  // Hidden parts say so
+  await p.click('[name="sections.reviews"]');
+  await p.click("#note:has-text('hidden') button");
+  await p.waitForSelector('#status:text-is("Everything is published")');
+  await p.close();
+  console.log("Guide passed", width, checked, "fields");
 }
 
 async function admin({ url, start, stop }) {
@@ -133,11 +303,13 @@ async function admin({ url, start, stop }) {
     await p.click(".gate .pill");
   };
   const open = (key) => p.click(`#side [data-area="${key}"]`);
-  const unfold = (key, i) =>
-    p.click(`[data-list=${key}][data-index="${i}"] .unfold`);
+  const unfold = (list, i) =>
+    p.click(`[data-list="${list}"][data-index="${i}"] .unfold`);
+  const status = (text) => p.waitForSelector(`#status:text-is("${text}")`);
   const publish = async () => {
     await p.click("#publish");
-    await p.waitForSelector('#status:text-is("All published")');
+    await p.click("#confirm");
+    await status("Everything is published");
   };
   await p.goto(url + "/admin");
   await signIn(email, "wrong-password");
@@ -151,31 +323,31 @@ async function admin({ url, start, stop }) {
   await p.click("[data-add=events]");
   await open("founder");
   await p.click("#publish");
-  await p.waitForSelector('.wrong [name="events.0.title"]');
+  await p.waitForSelector('.wrong [name="programmes.events.0.title"]');
   for (const [key, value] of Object.entries({
     title: "Test festival",
     date: "2099-01-01",
     description: "Test event",
   }))
-    await p.fill(`[name="events.0.${key}"]`, value);
+    await p.fill(`[name="programmes.events.0.${key}"]`, value);
 
   await open("founder");
-  await p.fill("[name=name]", "Test founder");
-  await p.setInputFiles("[data-upload=image]", "public/gallery-1.jpg");
-  await p.waitForSelector('.photo img[src^="/uploads/"]');
+  await p.fill('[name="founder.name"]', "Test founder");
+  await p.setInputFiles('[data-upload="founder.image"]', "public/gallery-1.jpg");
+  await p.waitForSelector('.aim img[src^="/uploads/"]');
   await open("visit");
-  await p.click("[data-choose=image]");
+  await p.click('[data-choose="visit.image"]');
   await p.click('#library [data-path="/devotion.webp"]');
-  await p.waitForSelector('.photo img[src*="devotion"]');
-  await p.click("[data-aim=image]", { position: { x: 5, y: 5 } });
+  await p.waitForSelector('.aim img[src*="devotion"]');
+  await p.click('[data-aim="visit.image"]', { position: { x: 5, y: 5 } });
   await open("trust");
   await p.click("[data-add=registrations]");
-  await p.fill('[name="registrations.5.title"]', "Test number");
-  await p.fill('[name="registrations.5.description"]', "Test registration");
+  await p.fill('[name="trust.registrations.5.title"]', "Test number");
+  await p.fill('[name="trust.registrations.5.description"]', "Test registration");
   await open("reviews");
   await p.click("[data-add=reviews]");
-  await p.fill('[name="reviews.3.name"]', "Test visitor");
-  await p.fill('[name="reviews.3.quote"]', "<b>Test review</b> \u0c18");
+  await p.fill('[name="reviews.reviews.3.name"]', "Test visitor");
+  await p.fill('[name="reviews.reviews.3.quote"]', "<b>Test review</b> \u0c18");
   await open("gallery");
   // A camera photo is made smaller before it is sent
   const camera = await sharp(randomBytes(3000 * 2250 * 3), {
@@ -192,18 +364,32 @@ async function admin({ url, start, stop }) {
       buffer: readFileSync("public/gallery-2.jpg"),
     },
   ]);
-  await p.waitForSelector('[data-list=photos][data-index="11"]');
+  await p.waitForSelector('[data-list="gallery.photos"][data-index="11"]');
+  // Removing can be taken back at once
+  await unfold("gallery.photos", 0);
+  await p.click("[data-act=remove]");
+  await p.waitForSelector('[data-index="11"]', { state: "detached" });
+  await p.click("#toast button");
+  await p.waitForSelector('[data-index="11"]');
   await open("homepage");
-  await p.click('[data-index="1"] [data-act=up]');
+  await unfold("homepage.slides", 1);
+  await p.click("[data-act=up]");
   await open("sections");
-  await p.click("[name=trust]");
-  await p.click("[name=trust]");
-  await p.click("[name=festivals]");
+  await p.click('[name="sections.trust"]');
+  await p.click('[name="sections.trust"]');
+  await p.click('[name="sections.festivals"]');
+
+  // Everything is listed before publishing: ten things were done
+  await p.click("#publish");
+  assert.equal(await p.textContent("#review-title"), "10 changes to check");
+  for (const text of ["Test founder", "Test festival", "Test number"])
+    assert(await p.isVisible(`#review :text("${text}")`), text);
+  await p.click("#review [data-close]");
 
   // The preview shows all of it before anything is public
   await open("founder");
   await p.click("#look");
-  const frame = p.frameLocator(".stage iframe");
+  const frame = p.frameLocator("#preview iframe");
   await frame.locator("figcaption:has-text('Test founder')").waitFor();
   assert.equal(await frame.locator(".year").count(), 0);
   await p.click("#preview [data-close]");
@@ -211,10 +397,10 @@ async function admin({ url, start, stop }) {
   // Unpublished work survives closing the page
   await p.waitForTimeout(600);
   await p.reload();
-  await p.waitForSelector('#status:text-is("Not published")');
+  await p.waitForSelector("#publish b:text-is('10')");
   await publish();
   await open("sections");
-  await p.click("[name=festivals]");
+  await p.click('[name="sections.festivals"]');
   await publish();
   assert.match(await (await fetch(url)).text(), /Test founder/);
 
@@ -250,12 +436,15 @@ async function admin({ url, start, stop }) {
   // An earlier version can be brought back, and left again
   await open("history");
   await p.click('[data-restore="1"]');
-  await p.waitForSelector(".tiles");
+  await p.waitForSelector("#review[open]");
+  assert(await p.isVisible(`#review :text("${defaults.founder.name}")`));
+  await p.click("#review [data-close]");
   await open("founder");
-  assert.equal(await p.inputValue("[name=name]"), defaults.founder.name);
+  assert.equal(await p.inputValue('[name="founder.name"]'), defaults.founder.name);
+  await p.click("#publish");
   await p.click("#discard");
-  await p.waitForSelector('#status:text-is("All published")');
-  assert.equal(await p.inputValue("[name=name]"), "Test founder");
+  await status("Everything is published");
+  assert.equal(await p.inputValue('[name="founder.name"]'), "Test founder");
 
   // Someone else gets access, changes their password, and is removed again
   await open("people");
@@ -311,10 +500,20 @@ async function admin({ url, start, stop }) {
     for (const key of ["homepage", "gallery", "sections", "people", "library"]) {
       await p.click(".burger");
       await open(key);
-      if (key === "homepage") await unfold("slides", 1);
+      if (key === "homepage") await unfold("homepage.slides", 1);
+      if (key === "gallery") await unfold("gallery.photos", 1);
       assert.equal(await overflow(p), 0, `${key} overflows at ${width}`);
-      if (key === "homepage") await unfold("slides", 1);
     }
+  }
+  // Beside the computer view the editor is at its narrowest
+  await p.setViewportSize({ width: 1240, height: 800 });
+  await open("founder");
+  await p.click("[data-device=computer]");
+  for (const key of ["founder", "gallery", "contact"]) {
+    await open(key);
+    if (key === "gallery") await unfold("gallery.photos", 1);
+    const cut = await p.$eval("#editor", (el) => el.scrollWidth - el.clientWidth);
+    assert.equal(cut, 0, key + " is cut off beside the website");
   }
   // Too many wrong passwords are held off, even with the right one after
   const guess = (password) => call("login", "POST", { email, password });
@@ -330,6 +529,13 @@ async function notReady() {
   await p.goto(bare.url + "/admin");
   assert.equal(await p.locator(".gate li").count(), 4);
   await p.close();
+}
+// Visitors get a page even when the database is away, and it is not kept
+async function unreachable() {
+  const res = await fetch(lost.url);
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get("vercel-cdn-cache-control"), "no-store");
+  assert.match(await res.text(), /<h1>.*Lalitha/s);
 }
 const overflow = (p) =>
   p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -649,11 +855,16 @@ async function doors() {
 
 try {
   content();
-  await Promise.all([disk.start(), cloud.start(), bare.start()]);
+  differences();
+  const hosts = [disk, cloud, lost, bare, quiet];
+  await Promise.all(hosts.map((one) => one.start()));
   await Promise.all([
+    guided(1440),
+    guided(390),
     admin(disk),
     admin({ url: cloud.url }),
     notReady(),
+    unreachable(),
   ]);
   await finished();
   await Promise.all([1440, 390, 320, 768, 960].map(pages));
@@ -676,7 +887,7 @@ try {
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
-  for (const server of [disk, cloud, bare]) {
+  for (const server of [disk, cloud, lost, bare, quiet]) {
     await server.stop();
     server.clean();
   }

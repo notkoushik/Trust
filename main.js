@@ -7,13 +7,11 @@ async function start() {
     const { admin } = await import("./admin.js");
     return admin(root);
   }
-  // The admin shows unpublished changes here, inside its own window
-  if (route === "preview") {
-    const { page } = await import("./page.js");
-    const { content, pictures, path } = parent.preview;
-    root.innerHTML = page(path.split(/[/#]/)[1], content, false, pictures).html;
-  }
-  site.start();
+  // The admin shows unpublished changes here, in frames that carry the page
+  const given = route === "preview" ? window.frameElement?.show : undefined;
+  if (given) root.innerHTML = given.html;
+  const refresh = site.start();
+  given?.ready?.(refresh);
 }
 start().catch((error) => {
   console.error(error);

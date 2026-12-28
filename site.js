@@ -25,13 +25,13 @@ function darshan() {
     enter = $(".enter"),
     fading = [$(".mantra"), enter],
     welcome = $$(".welcome > *");
-  const subject = Number(getComputedStyle(section).getPropertyValue("--focus"));
-  let box, shown, last, frame, glide;
+  let subject, box, shown, last, frame, glide;
   let velocity = 0;
 
   // Read the untransformed CSS geometry only on resize. Use fractional pixels
   // so the opening can reach both edges even at non-integer zoom levels.
   function measure() {
+    subject = Number(getComputedStyle(section).getPropertyValue("--focus"));
     const w = view.clientWidth,
       h = view.clientHeight,
       opening = getComputedStyle(sanctum),
@@ -207,6 +207,7 @@ function darshan() {
   new ResizeObserver(measure).observe(view);
   still.addEventListener("change", () => box && reset());
   addEventListener("scroll", wake, { passive: true });
+  return measure;
 }
 
 function header() {
@@ -387,10 +388,15 @@ function dialogs() {
   });
 }
 
+// Returns what the admin calls after it changes something on the page
 export function start() {
-  darshan();
+  const measure = darshan();
   header();
   hours();
   dialogs();
   rest();
+  return () => {
+    measure?.();
+    hours();
+  };
 }
