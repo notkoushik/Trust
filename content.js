@@ -1,6 +1,8 @@
 export const eventTemplate = {
   title: "",
   date: "",
+  poster: "",
+  poster2: "",
   time: "",
   location: "",
   description: "",
@@ -9,6 +11,7 @@ export const defaults = {
   // Parts of the home page that can be switched off
   sections: {
     hours: "on",
+    events: "on",
     about: "on",
     activities: "on",
     festivals: "on",
@@ -310,15 +313,35 @@ export const defaults = {
     emailLabel: "Email the trust",
   },
 };
-export const template = (group, key) =>
-  key === "events" ? eventTemplate : defaults[group][key][0];
+export const template = (group, key) => {
+  if (key === "events") return eventTemplate;
+  const [sample] = defaults[group][key];
+  if (group !== "programmes") return sample;
+  const { description, ...rest } = sample;
+  return { ...rest, poster: "", poster2: "", description };
+};
+// Fields that hold the address of a picture
+export const pictured = (key) =>
+  ["image", "logo", "poster", "poster2"].includes(key);
+// The posters an entry has, in order
+export const posters = (item) =>
+  ["poster", "poster2"].filter((key) => item[key]);
 export const optional = (key) =>
   ["events", "reviews", "festivals"].includes(key);
 // Details that may be left empty. The page leaves out the line they would fill.
 export const blank = (group, key) =>
-  ["alt", "focus", "time", "location", "season", "festivalsNote"].includes(
-    key,
-  ) || group + key === "programmestelugu";
+  [
+    "alt",
+    "focus",
+    "time",
+    "location",
+    "season",
+    "festivalsNote",
+    "poster",
+    "poster2",
+  ].includes(key) ||
+  // A poster often says it all
+  ["programmestelugu", "programmesdescription"].includes(group + key);
 // Version 1 means nothing has been published from the admin yet, so the site
 // shows the shipped text. After that, saved text wins and only gaps are filled.
 export function complete({ version, content }) {
@@ -338,7 +361,7 @@ const forms = {
   phone: /^\+?[\d ()-]{7,24}$/,
   date: /^\d{4}-\d{2}-\d{2}$/,
 };
-forms.logo = forms.image;
+forms.logo = forms.poster = forms.poster2 = forms.image;
 // Throws at the first problem. `at` is the path to it, so the admin can open
 // the right field.
 export function validate(content) {

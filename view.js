@@ -1,7 +1,7 @@
 // The website as it will look, beside the editor. It follows every change while
 // it is typed, shows where the open field is, and lets the person pick anything
 // on the page to change it.
-import { blank } from "./content";
+import { blank, pictured } from "./content";
 import { page } from "./page";
 
 /* Which words on the page come from which field */
@@ -11,7 +11,7 @@ import { page } from "./page";
 const start = 0xe000,
   finish = 0xf8ff;
 const signs = /[\ue000-\uf8ff]/g;
-const settings = ["image", "logo", "focus", "date", "mapUrl"];
+const settings = ["focus", "date", "mapUrl"];
 
 function sign(content, hold) {
   const paths = [];
@@ -24,12 +24,12 @@ function sign(content, hold) {
           walk(v, path ? `${path}.${key}` : key),
         ]),
       );
-      if ("image" in value || "logo" in value) out.at = path;
+      if (Object.keys(value).some(pictured)) out.at = path;
       return out;
     }
     const [group, ...rest] = path.split(".");
     const key = rest.at(-1);
-    if (group === "sections" || settings.includes(key)) return value;
+    if (group === "sections" || pictured(key) || settings.includes(key)) return value;
     // An entry that is still empty shows what belongs there
     const text = (value || (blank(group, key) ? "" : hold(path))).replace(signs, "");
     if (!text || paths.length === finish - start) return text;

@@ -262,6 +262,7 @@
     /* A horizontal strip cannot supply a vertical timeline for its children.
        Animate the strip as one piece on small screens. */
     .photos,
+    .posters,
     .voices ul,
     .strip,
     .wall .thumb {
@@ -328,12 +329,12 @@
       view-timeline: --lamp block 0 24%;
     }
     .year li::after,
-    .year li > span {
+    .year li span {
       animation: flame linear both;
       animation-timeline: --lamp;
       animation-range: entry-crossing 4% entry-crossing 46%;
     }
-    .year li > span {
+    .year li span {
       animation-name: light;
     }
     @keyframes flame {

@@ -637,6 +637,77 @@ dl div {
 .rows p {
   color: var(--soft);
 }
+/* Posters stand beside the words, as tall as `--h` where there is room. Each
+   takes its share of the width by its shape, so two end at the same line. */
+.with-posters {
+  --h: clamp(340px, 36vw, 560px);
+  --gap: 18px;
+  --full: calc(var(--h) * var(--r) + var(--gap) * (var(--n) - 1));
+}
+.posters {
+  display: flex;
+  align-self: start;
+  align-items: flex-start;
+  gap: var(--gap);
+  width: 100%;
+  max-width: var(--full);
+}
+.poster {
+  /* Shares below one in total would leave a gap */
+  flex: calc(var(--s) * 9) 1 0;
+  min-width: 0;
+  aspect-ratio: var(--s);
+  background: var(--blush);
+  box-shadow: 0 0 0 1px var(--rule);
+  cursor: zoom-in;
+}
+.poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (min-width: 641px) {
+  .rows .with-posters:not(.wide) {
+    grid-template-columns: minmax(0, 1fr) min(58%, var(--full));
+    grid-template-rows: auto 1fr;
+    column-gap: 6%;
+  }
+  .rows .with-posters:not(.wide) .posters {
+    grid-area: 1 / 2 / span 2;
+  }
+  .rows .with-posters:not(.wide) > * {
+    align-self: start;
+  }
+  /* The details end where the posters end */
+  .rows .with-posters:not(.wide) > p {
+    align-self: end;
+  }
+  .with-posters.wide {
+    --h: 640px;
+  }
+  .rows .wide .posters {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+  }
+}
+@media (max-width: 640px) {
+  .with-posters {
+    --h: 560px;
+    --gap: 12px;
+  }
+  .posters {
+    margin-top: 10px;
+  }
+  /* Side by side these would be too small to read */
+  .wide .posters {
+    flex-direction: column;
+    align-items: stretch;
+    max-width: none;
+  }
+  .wide .poster {
+    flex: none;
+  }
+}
 .year {
   display: grid;
   grid-template-columns: 5fr 7fr;
@@ -650,6 +721,28 @@ dl div {
   margin-top: 18px;
   max-width: 40ch;
   color: var(--soft);
+}
+/* Posters need the whole width */
+.year.full {
+  grid-template-columns: 1fr;
+}
+.year .with-posters {
+  display: grid;
+  gap: 24px 6%;
+}
+@media (min-width: 1000px) {
+  .year .with-posters:not(.wide) {
+    grid-template-columns: minmax(0, 1fr) min(58%, var(--full));
+  }
+}
+/* On a phone they reach across the thread, which runs on behind them */
+@media (max-width: 640px) {
+  .year .posters {
+    position: relative;
+    z-index: 1;
+    width: calc(100% + 72px);
+    margin-left: -72px;
+  }
 }
 /* The year is one thread with a lamp at each festival */
 .year ul {
@@ -692,7 +785,7 @@ dl div {
   background: url("./art/flame.svg") 50% 100%/18px no-repeat;
   transform-origin: 50% 100%;
 }
-.year li > span {
+.year li span {
   display: block;
   font: clamp(38px, 4.6vw, 72px)/1.3 var(--serif);
   color: var(--sindoor);

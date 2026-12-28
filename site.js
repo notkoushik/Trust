@@ -322,8 +322,8 @@ function carry(from, to, change) {
 }
 
 function dialogs() {
-  const thumbs = $$("[data-photo]"),
-    photos = thumbs.map((b) => b.querySelector("img"));
+  // The photos that are looked through together
+  let photos = [];
   $$("[data-give]").forEach((b) => (b.onclick = () => $("#give").showModal()));
   $$("dialog").forEach((dialog) => {
     dialog.onclick = (e) => {
@@ -345,20 +345,27 @@ function dialogs() {
     active = (i + photos.length) % photos.length;
     const { src, alt } = photos[active];
     Object.assign(large, { src, alt });
+    const several = photos.length > 1;
     viewer.querySelector("span").textContent =
-      `${alt} · ${active + 1} / ${photos.length}`;
+      alt + (several ? ` · ${active + 1} / ${photos.length}` : "");
+    viewer.setAttribute("aria-label", alt);
+    viewer
+      .querySelectorAll("[data-turn]")
+      .forEach((b) => (b.hidden = !several));
     if (!viewer.open) viewer.showModal();
     else if (!still.matches)
       large.animate({ opacity: [0, 1] }, { duration: 350, easing: "ease-out" });
   }
-  thumbs.forEach(
-    (b, i) =>
-      (b.onclick = () =>
-        carry(photos[i], large, () => {
-          show(i);
-          return large.decode().catch(() => {});
-        })),
-  );
+  $$("[data-photo]").forEach((b) => {
+    b.onclick = () => {
+      photos = [...b.parentElement.querySelectorAll("[data-photo] img")];
+      const photo = b.querySelector("img");
+      carry(photo, large, () => {
+        show(photos.indexOf(photo));
+        return large.decode().catch(() => {});
+      });
+    };
+  });
   viewer.leave = () => {
     const back = photos[active];
     back.scrollIntoView({

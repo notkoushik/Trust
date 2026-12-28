@@ -51,13 +51,13 @@ export const areas = {
     shown: ["gallery"],
   },
   programmes: {
-    name: "Events & programmes",
+    name: "Events & festivals",
     symbol: CalendarDays,
-    route: "programmes",
+    route: "",
     start: "programmes.eventsTitle",
     about:
-      "An event leaves the website by itself once its date has passed.",
-    shown: ["activities", "festivals"],
+      "Upcoming events, spiritual activities and festivals. Each one can have one or two posters. An event leaves the website by itself once its date has passed.",
+    shown: ["events", "activities", "festivals"],
     groups: [["Picture at the top of the Programmes page", ["image", "focus"]]],
   },
   contact: {
@@ -199,6 +199,7 @@ export const menu = {
 // The part of the page that each switch controls
 export const switches = {
   hours: "shortcuts",
+  events: "programmes.events",
   about: "founder",
   activities: "programmes.activities",
   festivals: "programmes.festivals",
@@ -212,6 +213,8 @@ export const unused = ["reviews.label", "visit.label", "contact.hoursTitle"];
 
 const labels = {
   image: "Photo",
+  poster: "Poster",
+  poster2: "Second poster",
   alt: "What the photo shows",
   focus: "Part of the photo in view",
   title: "Heading",
@@ -271,6 +274,7 @@ const labels = {
   "shortcuts.directions": "Heading",
   "shortcuts.location": "Text",
   "sections.hours": "Quick links",
+  "sections.events": "Upcoming events",
   "sections.about": "Founder & welcome",
   "sections.activities": "Spiritual activities",
   "sections.festivals": "Festival year",

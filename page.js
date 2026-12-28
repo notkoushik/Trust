@@ -9,6 +9,7 @@ import {
   Phone,
   X,
 } from "lucide";
+import { posters } from "./content.js";
 import { describe } from "./sizes.js";
 import { escape, icon } from "./utils.js";
 
@@ -100,7 +101,7 @@ export function page(route, raw, arriving = false, pictures = {}) {
   // `sizes` says how wide the picture is shown, so the browser picks a copy
   // and `focus` is the point, across and down, that stays in view when cropped
   const photo = (
-    { image, alt, focus, at },
+    { image, alt, focus, at, key = "image" },
     sizes,
     load = 'loading="lazy" decoding="async"',
   ) => {
@@ -109,12 +110,36 @@ export function page(route, raw, arriving = false, pictures = {}) {
       ? `srcset="${made.files.map(([path, w]) => `${path} ${w}w`).join(", ")}" sizes="${sizes}" width="${made.width}" height="${made.height}"`
       : "";
     const keep = focus ? `style="object-position:${point(focus).join("% ")}%"` : "";
-    return `<img${edit(at, "image")} ${copies} src="${image}" alt="${alt}" ${keep} ${load}>`;
+    return `<img${edit(at, key)} ${copies} src="${image}" alt="${alt}" ${keep} ${load}>`;
   };
   const small = (image) => describe(image, pictures)?.files[0][0] ?? image;
   const shape = ({ image }) => {
     const { width, height } = describe(image, pictures) ?? { width: 1, height: 1 };
     return width / height;
+  };
+  // One or two posters beside the words of an entry, always shown whole. Their
+  // own shapes decide the layout: `--r` is how wide they are together, for a
+  // height of one, so two of them always end at the same line. Together wider
+  // than two squares, they go below the words instead.
+  const entry = (a, words) => {
+    const shown = posters(a).map((key, i) => ({
+      image: a[key],
+      alt: (i ? "Second poster for " : "Poster for ") + a.title,
+      at: a.at,
+      key,
+    }));
+    if (!shown.length) return `<li>${words}</li>`;
+    const shapes = shown.map(shape);
+    const whole = shapes.reduce((sum, r) => sum + r);
+    const wide = whole > 2.02;
+    const list = shown
+      .map((one, i) => {
+        const part = shapes[i] / whole;
+        const sizes = `(max-width: 640px) ${Math.round(wide ? 90 : 90 * part)}vw, min(${Math.round((wide ? 90 : 53) * part)}vw, ${Math.round((wide ? 640 : 560) * shapes[i])}px)`;
+        return `<button class="poster" data-photo style="--s:${shapes[i].toFixed(4)}">${photo(one, sizes)}</button>`;
+      })
+      .join("");
+    return `<li class="with-posters${wide ? " wide" : ""}" style="--r:${whole.toFixed(4)};--n:${shown.length}">${words}<div class="posters">${list}</div></li>`;
   };
   const tel = "tel:" + c.phone.replace(/[^+0-9]/g, "");
   const mail = "mailto:" + c.email;
@@ -169,12 +194,12 @@ ${donate(n.donate)}<button class="toggle" aria-controls="menu" aria-expanded="fa
 <div class="prose">${heading(f)}<p>${f.description}</p>${on("activities") ? link("#activities", f.link, ArrowDown) : link("/programmes", f.link)}</div></section>`;
 
   const activities = `<section class="block worship" id="activities">${heading(p)}
-<ul class="rows">${p.activities.map((a) => `<li><h3>${a.title}</h3><p>${a.description}</p></li>`).join("")}</ul>
+<ul class="rows">${p.activities.map((a) => entry(a, `<h3>${a.title}</h3>${a.description && `<p>${a.description}</p>`}`)).join("")}</ul>
 ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
 
   const festivals = p.festivals.length
-    ? `<section class="block year"><div><h2>${p.festivalsTitle}</h2><p>${p.festivalsNote}</p></div>
-<ul>${p.festivals.map((a) => `<li>${a.telugu && `<span lang="te">${a.telugu}</span>`}<h3>${a.title}</h3>${a.season && `<b>${a.season}</b>`}<p>${a.description}</p></li>`).join("")}</ul></section>`
+    ? `<section class="block year${p.festivals.some((a) => posters(a).length) ? " full" : ""}"><div><h2>${p.festivalsTitle}</h2><p>${p.festivalsNote}</p></div>
+<ul>${p.festivals.map((a) => entry(a, `<div>${a.telugu && `<span lang="te">${a.telugu}</span>`}<h3>${a.title}</h3>${a.season && `<b>${a.season}</b>`}${a.description && `<p>${a.description}</p>`}</div>`)).join("")}</ul></section>`
     : "";
 
   const seva = `<section class="seva" id="seva"><div class="block">
@@ -231,9 +256,19 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
       dateStyle: "long",
       timeZone: "Asia/Kolkata",
     });
-  const events = `<section class="block events"><h2>${p.eventsTitle}</h2>${
-    upcoming.length
-      ? `<ul class="rows">${upcoming.map((e) => `<li><div><time datetime="${e.date}">${date(e.date)}</time><h3>${e.title}</h3></div><p>${e.time || e.location ? `<b>${[e.time, e.location].filter(Boolean).join(", ")}</b>` : ""}${e.description}</p></li>`).join("")}</ul>`
+  // The home page shows the next three, and nothing when there are none
+  const next = route ? upcoming : upcoming.slice(0, 3);
+  const event = (e) => {
+    const place = [e.time, e.location].filter(Boolean).join(", ");
+    const about = (place && `<b>${place}</b>`) + (e.description ?? "");
+    return entry(
+      e,
+      `<div><time datetime="${e.date}">${date(e.date)}</time><h3>${e.title}</h3></div>${about && `<p>${about}</p>`}`,
+    );
+  };
+  const events = `<section class="block events" id="events"><h2>${p.eventsTitle}</h2>${
+    next.length
+      ? `<ul class="rows">${next.map(event).join("")}</ul>${next.length < upcoming.length ? link("/programmes", p.link) : ""}`
       : `<p class="lead">${p.empty}</p>${link(tel, p.call, Phone)}`
   }</section>`;
 
@@ -250,6 +285,7 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
     [
       hero,
       on("hours") && today,
+      on("events") && upcoming.length && events,
       on("about") && about,
       scene(scenes[0]),
       on("activities") && activities,

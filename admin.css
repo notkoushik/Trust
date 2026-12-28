@@ -771,6 +771,90 @@ form.card .pill {
   margin-bottom: 10px;
   font-weight: 560;
 }
+/* One or two posters, side by side as on the website */
+.posters-field {
+  margin-top: 22px;
+}
+.posters-field > b {
+  font-weight: 560;
+}
+.posters-field small {
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+.posters-field > p {
+  margin: 2px 0 12px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.posters-field > .quiet {
+  margin-top: 12px;
+}
+.slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 2cqw, 12px);
+}
+.slot:only-child {
+  grid-column: 1 / -1;
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.slot > img {
+  flex: 1;
+  width: 100%;
+  height: clamp(170px, 46cqw, 300px);
+  object-fit: contain;
+}
+.slot .choices > * {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+.slot > .quiet {
+  justify-content: center;
+}
+.slot .quiet {
+  padding: 0 10px;
+}
+.slot .was {
+  flex-wrap: wrap;
+}
+.drop {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 170px;
+  padding: 16px;
+  border: 2px dashed #d9b9ab;
+  border-radius: 10px;
+  background: #fff;
+  text-align: center;
+  cursor: pointer;
+}
+.drop svg {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 8px;
+  color: var(--sindoor);
+}
+.drop b {
+  font-weight: 600;
+}
+.drop:is(:hover, :focus-within) {
+  border-color: var(--sindoor);
+}
 .aim {
   position: relative;
   justify-self: start;
@@ -1130,6 +1214,9 @@ form.card .pill {
   max-height: 220px;
   border-radius: 8px;
 }
+#review .whole img {
+  max-width: calc(50% - 5px);
+}
 #review .cut {
   width: 100%;
   aspect-ratio: 4/5;
@@ -1154,13 +1241,17 @@ form.card .pill {
   object-fit: cover;
 }
 .whole {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 14px;
   border-radius: 12px;
   background: #edf6ee;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+.whole p {
+  width: 100%;
 }
 .removed .whole {
   background: #fbe9e4;

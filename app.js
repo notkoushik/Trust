@@ -51,7 +51,7 @@ async function uploads() {
 const used = (content) =>
   new Set(
     [
-      ...JSON.stringify(content).matchAll(/"(?:image|logo)":"(\/[^"]+)"/g),
+      ...JSON.stringify(content).matchAll(/"(?:image|logo|poster2?)":"(\/[^"]+)"/g),
     ].map(([, path]) => path),
   );
 

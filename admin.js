@@ -1,6 +1,7 @@
 import "./admin.css";
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   Check,
   ChevronDown,
@@ -35,7 +36,15 @@ import {
   unused,
 } from "./areas";
 import { compare, differ, places, trace } from "./changes";
-import { blank, complete, optional, template, validate } from "./content";
+import {
+  blank,
+  complete,
+  optional,
+  pictured,
+  posters,
+  template,
+  validate,
+} from "./content";
 import { page } from "./page";
 import { describe } from "./sizes";
 import { escape, icon, $, $$ } from "./utils";
@@ -234,11 +243,12 @@ export async function admin(root) {
       const { path } = box.dataset,
         [group, key, i, name] = path.split(".");
       const item = name ? content[group][key][i] : content[group];
+      if (!item) return; // just removed, and about to be redrawn
       const from = name ? origin.get(item) : live[group];
       const field = name ?? key;
       const value = item[field] ?? "",
         old = from?.[field] ?? "";
-      const photo = field === "image" || field === "logo";
+      const photo = pictured(field);
       const moved =
         field === "image" && from && (item.focus ?? "") !== (from.focus ?? "");
       const edited = Boolean(from) && (value !== old || moved);
@@ -251,13 +261,16 @@ export async function admin(root) {
           photo
             ? value === old
               ? "You moved the part in view."
-              : `<img src="${escape(thumb(old))}" alt=""> is on the website now`
+              : old
+                ? `<img src="${escape(thumb(old))}" alt=""> is on the website now`
+                : "The website has no poster here now."
             : `On the website now: ${quote(old)}`
         }</span><button type="button" data-back="${path}">${icon(Undo2)}Undo</button>`;
     });
     editor.querySelectorAll("[data-list]").forEach((row) => {
       const [group, key] = row.dataset.list.split(".");
       const item = content[group][key][row.dataset.index];
+      if (!item) return;
       const tag = row.querySelector(".tag");
       const fresh = !origin.get(item);
       const edited = changes.some((c) => c.item === item && c.kind === "edited");
@@ -362,7 +375,7 @@ export async function admin(root) {
     if (!item || item.date >= today()) return;
     return item.date
       ? "This date has passed, so visitors do not see this event."
-      : "Choose a date, and this event will show on the Programmes page.";
+      : "Choose a date, and this event will show on the website.";
   };
   const inSearch = (path) =>
     ["identity.pageTitle", "identity.description"].includes(path);
@@ -379,10 +392,13 @@ export async function admin(root) {
     const [group, key, i, name] = path.split(".");
     const off = hiddenPart(path);
     // Photos and programmes still have their own pages
-    const elsewhere = ["gallery", "activities", "festivals"].includes(off);
+    const elsewhere = ["gallery", "events", "activities", "festivals"].includes(off);
     if (inSearch(path) || path === "sections") return [];
     if (off && (group === "sections" || !elsewhere)) return [];
-    if (group === "sections") return [switches[key]];
+    if (group === "sections")
+      return key === "events"
+        ? [switches[key], "programmes.eventsTitle"]
+        : [switches[key]];
     if (!key && areas[group].start) return [areas[group].start];
     if (hiddenEvent(path)) return ["programmes.eventsTitle"];
     const list = [path];
@@ -409,7 +425,13 @@ export async function admin(root) {
       run = () => compareWith(false);
     } else if (!text && current) {
       const off = hiddenPart(current);
-      if (inSearch(current))
+      if (
+        current === "sections.events" &&
+        !content.programmes.events.some(({ date }) => date >= today())
+      )
+        text =
+          "The home page shows this part once there is an event with a date to come.";
+      else if (inSearch(current))
         text = "Google shows this in its results. It is not on the page itself.";
       else if (hiddenEvent(current)) text = hiddenEvent(current);
       else if (off) {
@@ -493,11 +515,29 @@ export async function admin(root) {
 <div><b>${label(path)}</b>
 <div class="choices"><label class="pill">${icon(Upload)}Replace photo<input type="file" accept="${formats}" data-upload="${path}"></label><button type="button" class="quiet" data-choose="${path}">${icon(Images)}Use one from the library</button></div>${cropped ? "<p>Tap the most important spot, such as a face. It stays in view when a screen crops the photo.</p>" : ""}${was}</div></div>`;
   }
+  // Up to two posters, shown whole here as they are on the website
+  function posterSlots(path, item) {
+    const own = posters(item);
+    const slot = (key, i) => {
+      const at = `${path}.${key}`,
+        name = i ? "Second poster" : "Poster";
+      if (!item[key] && i && !own.length) return "";
+      return `<div class="slot" data-path="${at}">${
+        item[key]
+          ? `<img src="${escape(larger(item[key]))}" alt="${name}"><div class="choices"><label class="quiet">${icon(Upload)}Replace<input type="file" accept="${formats}" data-upload="${at}" aria-label="Replace ${name.toLowerCase()}"></label><button type="button" class="quiet" data-clear="${at}" aria-label="Remove ${name.toLowerCase()}">${icon(Trash2)}Remove</button></div>`
+          : `<label class="drop">${icon(Upload)}<b>${own.length ? "Add a second poster" : "Add a poster"}</b><small>${own.length ? "It stands beside the first" : "You can choose two at once"}</small><input type="file" multiple accept="${formats}" data-add-posters="${path}"></label><button type="button" class="quiet" data-choose="${at}">${icon(Images)}Library</button>`
+      }${was}</div>`;
+    };
+    return `<div class="posters-field"><b>Posters <small>optional</small></b><p>Shown whole, never cut off. Any shape fits, and visitors can tap one to see it large.</p>
+<div class="slots">${["poster", "poster2"].map(slot).join("")}</div>${own.length > 1 ? `<button type="button" class="quiet" data-swap="${path}">${icon(ArrowLeftRight)}Swap the two posters</button>` : ""}</div>`;
+  }
   const toggle = (key, text) =>
     `<label class="switch" data-path="sections.${key}"><span>${text}</span><input type="checkbox" role="switch" name="sections.${key}" ${content.sections[key] === "on" ? "checked" : ""}></label>`;
   function field(path, item) {
     const key = path.split(".").at(-1);
-    if (key === "focus") return "";
+    if (key === "focus" || key === "poster2") return "";
+    if (key === "poster")
+      return posterSlots(path.replace(/\.poster$/, ""), item);
     if (key === "image" || key === "logo") return photo(path, key, item);
     const value = item[key] ?? "";
     const long =
@@ -520,10 +560,11 @@ export async function admin(root) {
       open = opened === item,
       one = kinds[key][0];
     const [title, detail] = summary(key, item, i);
+    const face = item.image || item[posters(item)[0]];
     const act = (name, symbol, text, off) =>
       `<button type="button" class="quiet" data-act="${name}" ${off ? "disabled" : ""}>${icon(symbol)}${text}</button>`;
     return `<li data-list="${area}.${key}" data-index="${i}" class="${open ? "open" : ""}">
-<button type="button" class="unfold" aria-expanded="${open}">${item.image ? `<img src="${escape(thumb(item.image))}" alt="" loading="lazy">` : ""}<span><b>${escape(title)}</b>${detail && `<small>${escape(detail)}</small>`}</span><em class="tag" hidden></em>${icon(open ? ChevronDown : PencilLine)}</button>
+<button type="button" class="unfold" aria-expanded="${open}">${face ? `<img src="${escape(thumb(face))}" alt="" loading="lazy">` : ""}<span><b>${escape(title)}</b>${detail && `<small>${escape(detail)}</small>`}</span><em class="tag" hidden></em>${icon(open ? ChevronDown : PencilLine)}</button>
 ${
   open
     ? `<div class="fields">${Object.keys(template(area, key))
@@ -541,7 +582,8 @@ ${
         ? `<label class="pill">${icon(Upload)}Add photos<input type="file" multiple accept="${formats}" data-add-photos="${key}"></label><button type="button" class="quiet" data-add-existing="${key}">${icon(Images)}Add from library</button>`
         : `<button type="button" class="pill" data-add="${key}">${icon(Plus)}Add ${a(one)}</button>`;
     const none = {
-      events: "No upcoming events. The page asks visitors to call instead.",
+      events:
+        "No upcoming events. The home page leaves this part out, and the Programmes page asks visitors to call.",
       reviews: "No reviews, so visitors do not see this part.",
       festivals: "No festivals, so visitors do not see this part.",
     }[key];
@@ -598,7 +640,7 @@ ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join(
     editor.innerHTML = `<h1>What would you like to change?</h1>
 <p class="tip">${icon(MousePointerClick)}<span><b>Tap any words or photo on your website</b> to change them. Or choose something here.</span></p>
 ${n ? `<section class="card waiting"><p><b>${plural(n, "change")} not published yet.</b> Visitors still see the website as it was.</p><button class="pill" data-check>See ${n === 1 ? "it" : "them"}</button></section>` : ""}
-<div class="tiles">${jump("reviews", "Reviews", "Add or change what devotees say")}${jump("gallery", "Photos", "Add, replace or remove photos")}${jump("programmes", "Events", "Announce a puja or festival")}${jump("contact", "Timings & phone", "Opening hours, phone, address")}${jump("homepage", "Main pictures", "The large pictures and their words")}${jump("sections", "Show or hide", "Switch parts on or off")}</div>
+<div class="tiles">${jump("reviews", "Reviews", "Add or change what devotees say")}${jump("gallery", "Photos", "Add, replace or remove photos")}${jump("programmes", "Events & posters", "Announce a puja, event or festival")}${jump("contact", "Timings & phone", "Opening hours, phone, address")}${jump("homepage", "Main pictures", "The large pictures and their words")}${jump("sections", "Show or hide", "Switch parts on or off")}</div>
 <ol class="steps"><li><b>Change</b>The website beside this updates as you type.</li><li><b>Check</b>See every change, before and after.</li><li><b>Publish</b>Only then do visitors see it.</li></ol>`;
   }
   const inUse = (path) => JSON.stringify([content, live]).includes(`"${path}"`);
@@ -806,6 +848,20 @@ ${n ? `<section class="card waiting"><p><b>${plural(n, "change")} not published 
   editor.onchange = async ({ target }) => {
     const files = [...(target.files ?? [])];
     if (!files.length) return;
+    if (target.dataset.addPosters) {
+      const path = target.dataset.addPosters;
+      const item = path.split(".").reduce((one, key) => one[key], content);
+      const free = ["poster", "poster2"].filter((key) => !item[key]);
+      const spots = [...free];
+      const done = await uploadAll(files.slice(0, free.length), (src) =>
+        place(`${path}.${spots.shift()}`, src),
+      );
+      if (done && files.length > free.length)
+        toast("Each one can have two posters, so the rest were left out.", {
+          bad: true,
+        });
+      return;
+    }
     if (target.dataset.upload)
       return uploadAll(files, (src) => place(target.dataset.upload, src));
     const key = target.dataset.addPhotos;
@@ -866,6 +922,26 @@ ${n ? `<section class="card waiting"><p><b>${plural(n, "change")} not published 
       );
     }
     if (d.choose) return choose((src) => place(d.choose, src));
+    if (d.clear) {
+      const [item, key] = reach(d.clear),
+        old = item[key];
+      place(d.clear, "");
+      return toast("Poster removed. Visitors still see it until you publish.", {
+        action: "Undo",
+        run() {
+          item[key] = old;
+          changed();
+          go(d.clear.split(".")[0], d.clear);
+        },
+      });
+    }
+    if (d.swap) {
+      const [item] = reach(d.swap + ".poster");
+      [item.poster, item.poster2] = [item.poster2, item.poster];
+      changed();
+      draw();
+      return look(d.swap + ".poster");
+    }
     if (d.addExisting)
       return choose((src) => added(d.addExisting, [{ image: src, alt: "" }]));
     if (d.add)
@@ -965,7 +1041,8 @@ ${n ? `<section class="card waiting"><p><b>${plural(n, "change")} not published 
   // One value as a person would see it: a photo, a state or the words
   function shown(row, group, side, item) {
     const value = row[side];
-    if (row.key === "image" || row.key === "logo")
+    if (pictured(row.key) && !value) return "<i>No poster</i>";
+    if (pictured(row.key))
       return `<img src="${escape(larger(value))}" alt="">`;
     if (row.key === "focus")
       return `<img class="cut" src="${escape(larger(item.image))}" alt="" style="object-position:${(value || "50 50").split(" ").join("% ")}%">`;
@@ -1003,7 +1080,7 @@ ${n ? `<section class="card waiting"><p><b>${plural(n, "change")} not published 
       `<div class="whole">${Object.entries(item)
         .filter(([name, value]) => value && name !== "focus")
         .map(([name, value]) =>
-          name === "image"
+          pictured(name)
             ? `<img src="${escape(larger(value))}" alt="">`
             : `<p><small>${label(`${group}.${key}.${name}`)}</small>${escape(name === "date" ? day(value) : value)}</p>`,
         )

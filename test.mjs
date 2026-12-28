@@ -63,6 +63,7 @@ const lost = host(5195, {
   DATABASE_URL: "postgresql://test@127.0.0.1:1/test",
 });
 const quiet = host(5196);
+const wall = host(5194);
 // On Vercel before a database and a password have been added
 const bare = host(5197, { VERCEL: "1", ADMIN_EMAIL: "", ADMIN_PASSWORD: "x" });
 const errors = [];
@@ -93,6 +94,12 @@ function content() {
   assert.equal(merged.founder.name, "Saved name");
   assert.equal(merged.founder.quote, defaults.founder.quote);
   assert.equal(complete({ version: 1, content: old }), defaults);
+  // Posters may be left out, but have to be pictures
+  const [activity] = merged.programmes.activities;
+  Object.assign(activity, { poster: "/gallery-1.jpg", description: "" });
+  validate(merged);
+  activity.poster2 = "https://example.org/poster.jpg";
+  assert.throws(() => validate(merged), /poster2/);
 }
 
 // The list of changes says exactly what is different, and each can be undone
@@ -252,6 +259,22 @@ async function guided(width) {
   await shown.locator("text=Newly typed words").waitFor();
   await p.click(".was:visible button");
   assert.equal(await p.inputValue(words), old);
+  // A poster shows on the home page as soon as it is added, and leads back
+  await open("programmes");
+  await p.click("[data-add=events]");
+  await p.fill('[name="programmes.events.0.title"]', "Poster day");
+  await p.fill('[name="programmes.events.0.date"]', "2099-05-01");
+  await p.setInputFiles("[data-add-posters]", "public/gallery-1.jpg");
+  await p.waitForSelector('[data-clear="programmes.events.0.poster"]');
+  await p.selectOption("#route", "");
+  await enlarge();
+  await site.locator("#events .poster").click();
+  await p.waitForSelector('[data-path="programmes.events.0.poster"].here');
+  await p.click("[data-act=remove]");
+  await p.waitForSelector('[data-list="programmes.events"]', {
+    state: "detached",
+  });
+  await open("reviews");
   // Hidden parts say so
   await p.click('[name="sections.reviews"]');
   await p.click("#note:has-text('hidden') button");
@@ -330,6 +353,23 @@ async function admin({ url, start, stop }) {
     description: "Test event",
   }))
     await p.fill(`[name="programmes.events.0.${key}"]`, value);
+  // Two posters at most, which can be swapped, removed and brought back
+  await p.setInputFiles(
+    '[data-add-posters="programmes.events.0"]',
+    [3, 4, 5].map((n) => `public/gallery-${n}.jpg`),
+  );
+  await p.waitForSelector('#toast:has-text("two posters")');
+  const slots = () =>
+    p.$$eval(".slot > img", (all) => all.map((img) => img.getAttribute("src")));
+  const both = await slots();
+  assert.equal(both.length, 2);
+  await p.click("[data-swap]");
+  assert.deepEqual(await slots(), both.toReversed());
+  await p.click('[data-clear="programmes.events.0.poster"]');
+  assert.equal((await slots()).length, 1);
+  await p.click("#toast button");
+  await p.waitForSelector("[data-swap]");
+  assert.deepEqual(await slots(), both.toReversed());
 
   await open("founder");
   await p.fill('[name="founder.name"]', "Test founder");
@@ -418,11 +458,12 @@ async function admin({ url, start, stop }) {
   assert.equal((await call("site", "PUT", wrong, cookie)).status, 400);
 
   // Photos in use stay, others can be deleted along with every smaller copy
-  const inUse = now.gallery.photos[11].image;
-  assert.equal(
-    (await call("images", "DELETE", { path: inUse }, cookie)).status,
-    409,
-  );
+  for (const path of [
+    now.gallery.photos[11].image,
+    now.programmes.events[0].poster,
+    now.programmes.events[0].poster2,
+  ])
+    assert.equal((await call("images", "DELETE", { path }, cookie)).status, 409);
   await open("library");
   await p.setInputFiles("[data-add-photos]", "public/gallery-3.jpg");
   await p.waitForSelector("[data-erase]");
@@ -589,6 +630,10 @@ async function pages(width) {
       await v.waitForFunction(
         () => document.querySelector(".strip").scrollLeft > 0,
       );
+      // Two posters are looked through on their own
+      await v.click("#events .poster >> nth=1");
+      assert.match(await v.textContent("#viewer span"), /Test festival · 2 \/ 2/);
+      await v.keyboard.press("Escape");
       await v.click(".strip .thumb:nth-child(3)");
       assert.match(await v.textContent("#viewer span"), /3 \/ 12/);
       await v.keyboard.press("Escape");
@@ -612,6 +657,102 @@ async function pages(width) {
   }
   console.log("Passed", width);
   await v.close();
+}
+
+// Whatever the shape and number of the posters, they are shown whole, two of
+// them end at the same line, and nothing runs over or leaves a gap
+async function posters() {
+  const headers = {
+    Origin: wall.url,
+    "X-Ashram": "admin",
+    "Content-Type": "application/json",
+  };
+  const call = (path, method, body) =>
+    fetch(wall.url + "/api/" + path, { method, headers, body });
+  const login = JSON.stringify({ email, password: firstPassword });
+  const entered = await call("login", "POST", login);
+  headers.Cookie = entered.headers.get("set-cookie").split(";")[0];
+  headers["Content-Type"] = "image/png";
+  const [tall, story, square, wide, strip] = await Promise.all(
+    [[1000, 1414], [1080, 1920], [1200, 1200], [1600, 900], [2000, 600]].map(
+      async ([width, height], i) => {
+        const create = { width, height, channels: 3, background: { r: 90 + i * 30, g: 40, b: 30 } };
+        const png = await sharp({ create }).png().toBuffer();
+        return (await (await call("images", "POST", png)).json()).path;
+      },
+    ),
+  );
+  headers["Content-Type"] = "application/json";
+  const views = await Promise.all([320, 390, 640, 700, 900, 1000, 1440, 2200].map((w) => page(w)));
+  for (const set of [
+    [[tall], [square], [wide]],
+    [[tall, tall], [square, square], [wide, wide]],
+    [[tall, wide], [], [story, tall]],
+    [[strip], [story], [strip, square]],
+    [[], [], []],
+  ]) {
+    const { version, content } = await (await call("site", "GET")).json();
+    const { programmes } = content;
+    programmes.events = set.map((_, i) => ({
+      title: "Full moon satsang and meditation",
+      date: `2099-0${i + 1}-01`,
+      time: "6 AM",
+    }));
+    for (const key of ["events", "activities", "festivals"])
+      set.forEach(([poster = "", poster2 = ""], i) =>
+        Object.assign(programmes[key][i], { poster, poster2 }),
+      );
+    const saved = await call("site", "PUT", JSON.stringify({ version, content }));
+    assert.equal(saved.status, 200);
+    await Promise.all(
+      views.map(async (v) => {
+        for (const path of ["/", "/programmes"]) {
+          await v.goto(wall.url + path);
+          assert.equal(await v.locator(".poster").count(), set.flat().length * 3);
+          assert.equal(await overflow(v), 0);
+          const faults = await v.evaluate(() =>
+            [...document.querySelectorAll(".with-posters")].flatMap((li) => {
+              for (const el of document.querySelectorAll("main > *"))
+                el.style.contentVisibility = "visible";
+              const box = (el) => el.getBoundingClientRect();
+              const row = box(li.querySelector(".posters")),
+                imgs = [...li.querySelectorAll(".poster img")],
+                all = imgs.map(box);
+              const words = [...li.querySelectorAll("h3, p, time, span, b")].map((el) => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                return box(range);
+              });
+              const [a, b] = all;
+              return Object.entries({
+                cropped: all.some(({ width, height }, i) => {
+                  const own = imgs[i].getAttribute("width") / imgs[i].getAttribute("height");
+                  return Math.abs(width / height / own - 1) > 0.02;
+                }),
+                outside: row.left < box(li).left - 1 || row.right > box(li).right + 1,
+                gap: Math.abs(Math.max(...all.map((r) => r.right)) - row.right) > 1.5,
+                uneven: b && Math.abs(a.top - b.top) < 2 && Math.abs(a.bottom - b.bottom) > 1.5,
+                covered: words.some((w) =>
+                  all.some(
+                    (r) =>
+                      w.right > r.left + 1 &&
+                      w.left < r.right - 1 &&
+                      w.bottom > r.top + 1 &&
+                      w.top < r.bottom - 1,
+                  ),
+                ),
+              })
+                .filter(([, wrong]) => wrong)
+                .map(([name]) => name + " in " + li.closest("section").className);
+            }),
+          );
+          assert.deepEqual(faults, [], `Posters at ${v.viewportSize().width} on ${path}`);
+        }
+      }),
+    );
+  }
+  await Promise.all(views.map((v) => v.close()));
+  console.log("Posters passed");
 }
 
 // Through the whole walk the artwork must fill the doorway it is seen through
@@ -856,7 +997,7 @@ async function doors() {
 try {
   content();
   differences();
-  const hosts = [disk, cloud, lost, bare, quiet];
+  const hosts = [disk, cloud, lost, bare, quiet, wall];
   await Promise.all(hosts.map((one) => one.start()));
   await Promise.all([
     guided(1440),
@@ -866,7 +1007,7 @@ try {
     notReady(),
     unreachable(),
   ]);
-  await finished();
+  await Promise.all([finished(), posters()]);
   await Promise.all([1440, 390, 320, 768, 960].map(pages));
   await Promise.all([1920, 1024, 390].map(walk));
   await Promise.all([
@@ -887,7 +1028,7 @@ try {
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
-  for (const server of [disk, cloud, lost, bare, quiet]) {
+  for (const server of [disk, cloud, lost, bare, quiet, wall]) {
     await server.stop();
     server.clean();
   }

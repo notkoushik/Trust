@@ -22,6 +22,7 @@ These two settings are also the way back in. If that password is forgotten, chan
 - The button in the corner of the view opens the site to try as a visitor, at phone, tablet and computer size.
 - Tap a photo to mark the spot that stays in view when it is cropped. Main pictures work best at 2000 pixels wide or more. Photographs there get a soft wash of light behind the words.
 - Uploading stores a photo at once, even before publishing, and anyone with its address can open it. Only upload photos that may be public.
+- Each event, spiritual activity and festival can have one or two posters. They are always shown whole, and the layout follows their number and shape. The home page shows the next three events, and leaves that part out when there are none.
 - Enter event dates in Indian time. An event leaves the website after its date. Remove all reviews or festivals to hide those parts.
 - Every publish is kept under Earlier versions and can be brought back. A photo deleted from the library cannot.
 - Under People & password, others can be given their own sign-in. Everyone there has full access.
@@ -46,5 +47,5 @@ These two settings are also the way back in. If that password is forgotten, chan
 - The terms of Vercel's free plan limit it to personal or non-commercial use.
 - Wrong passwords are held off after eight attempts in ten minutes, counted separately by each running copy of the site. For more, add a rate limit on `/api/login` in Vercel's Firewall.
 - Elsewhere, `server.js` listens on port 5173 for this computer only. Set `HOST`, `PORT`, `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ASHRAM_DATA` to configure it, and put HTTPS in front. Without a database, run one copy and back up the data folder. With neither a database nor `ADMIN_PASSWORD` it writes a first sign-in to `sign-in.txt` in that folder, which is `.ashram-site` in the user's home by default.
-- Run `npm test` with Chrome installed. It uses temporary data and ports 5195 to 5199, never the database in `.env`. `test-store.mjs` stands in for it.
+- Run `npm test` with Chrome installed. It uses temporary data and ports 5194 to 5199, never the database in `.env`. `test-store.mjs` stands in for it.
 - Donations go through the trust's listed email and phone. The temple and devotional banners are illustrations. Review contact details, registrations, permission for testimonials and photographs, and event information before public launch.
