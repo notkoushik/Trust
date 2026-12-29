@@ -239,7 +239,9 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
 <p class="bottom"><span>© ${id.name} ${id.suffix}</span><a href="#top">${n.back}</a></p></div></footer>`;
 
   const close = `<button class="close" aria-label="Close">${icon(X)}</button>`;
-  const dialogs = `<dialog id="give" aria-label="${d.title}">${close}<img src="${small(id.logo)}" alt=""><h2>${d.title}</h2><p>${d.description}</p><a class="pill" href="${tel}">${icon(Phone)}${c.phone}</a>${link(mail + "?subject=Donation%20enquiry", d.emailLabel, Mail)}</dialog>
+  const dialogs = `<dialog id="give" aria-label="${d.title}">${close}<div class="sheet"><div class="words"><img src="${small(id.logo)}" alt=""><h2>${d.title}</h2><p>${d.description}</p></div>
+<div class="qr"><h3>${d.scan}</h3>${photo({ ...d, alt: `QR code for giving to ${id.name} ${id.suffix} by UPI` }, "300px")}<a class="link" href="${d.image}" download="Ashram-donation-QR">${d.save}${icon(ArrowDown)}</a><p>${d.saveHint}</p></div>
+<div class="ask"><a class="pill" href="${tel}">${icon(Phone)}${c.phone}</a>${link(mail + "?subject=Donation%20enquiry", d.emailLabel, Mail)}</div></div></dialog>
 <dialog id="viewer" aria-label="${g.title}">${close}<img alt=""><div><button data-turn="-1" aria-label="Previous photo">${icon(ArrowLeft)}</button><span aria-live="polite"></span><button data-turn="1" aria-label="Next photo">${icon(ArrowRight)}</button></div></dialog>`;
 
   const banner = (title, item) =>

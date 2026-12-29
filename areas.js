@@ -122,7 +122,10 @@ export const areas = {
     route: "",
     about:
       "This window opens from every Donate button. Its phone and email come from Contact & timings.",
-    groups: [["Words in the window", ["title", "description", "emailLabel"]]],
+    groups: [
+      ["Donation QR code", ["image", "scan", "save", "saveHint"]],
+      ["Words in the window", ["title", "description", "emailLabel"]],
+    ],
   },
   identity: {
     name: "Name & logo",
@@ -262,6 +265,10 @@ const labels = {
   "reviews.reviews.location": "Where they are from",
   "visit.questions.title": "Question",
   "visit.questions.description": "Answer",
+  "donations.image": "QR code",
+  "donations.scan": "Words above the code",
+  "donations.save": "Words on the save link",
+  "donations.saveHint": "Help for people on a phone",
   "donations.emailLabel": "Words on the email link",
   "navigation.home": "Home link",
   "navigation.donate": "Donate button",
@@ -290,6 +297,8 @@ const hints = {
   "contact.hours":
     "Write it like 5 AM – 9 PM, so the website can show “Open now”.",
   "contact.mapUrl": "In Google Maps choose Share, then Copy link.",
+  "donations.image":
+    "Donations go to the account in this code. If you replace it, scan it from the website beside this and check the name before you publish.",
   "homepage.slides.title": "Press Enter where the line should break.",
   "identity.description": "One or two sentences.",
 };

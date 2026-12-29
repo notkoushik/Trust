@@ -378,6 +378,14 @@ export function createView(stage, { pictures, hold, name, pick, moved }) {
       slide(height > room - 60 ? seen - 40 : seen - (room - height) / 2);
     } else {
       pinned = true;
+      // A window taller than the screen scrolls by itself
+      const box = el.closest(".sheet");
+      if (box) {
+        const inside = el.getBoundingClientRect(),
+          outer = box.getBoundingClientRect();
+        box.scrollTop +=
+          inside.top + inside.height / 2 - outer.top - outer.height / 2;
+      }
       const { top, height } = el.getBoundingClientRect();
       slide(top - Math.max(40, (room - height) / 2));
     }

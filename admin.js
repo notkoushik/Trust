@@ -508,12 +508,12 @@ export async function admin(root) {
     // Pictures shown whole have no part to choose
     const cropped =
       key === "image" &&
-      !/^(trust|founder)\.|^gallery\.photos\./.test(path);
+      !/^(trust|founder|donations)\.|^gallery\.photos\./.test(path);
     const [x, y] = (item.focus || "50 50").split(" ");
     return `<div class="photo" data-path="${path}">
 <button type="button" class="aim" ${cropped ? `data-aim="${path}" aria-label="Choose the part of the photo that always stays in view"` : "disabled"}><img src="${escape(larger(item[key]))}" alt="">${cropped ? `<i style="left:${x}%;top:${y}%"></i>` : ""}</button>
 <div><b>${label(path)}</b>
-<div class="choices"><label class="pill">${icon(Upload)}Replace photo<input type="file" accept="${formats}" data-upload="${path}"></label><button type="button" class="quiet" data-choose="${path}">${icon(Images)}Use one from the library</button></div>${cropped ? "<p>Tap the most important spot, such as a face. It stays in view when a screen crops the photo.</p>" : ""}${was}</div></div>`;
+<div class="choices"><label class="pill">${icon(Upload)}Replace photo<input type="file" accept="${formats}" data-upload="${path}"></label><button type="button" class="quiet" data-choose="${path}">${icon(Images)}Use one from the library</button></div>${cropped ? "<p>Tap the most important spot, such as a face. It stays in view when a screen crops the photo.</p>" : ""}${hint(path) ? `<p>${hint(path)}</p>` : ""}${was}</div></div>`;
   }
   // Up to two posters, shown whole here as they are on the website
   function posterSlots(path, item) {

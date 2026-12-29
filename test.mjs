@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { strict as assert } from "node:assert";
 import { randomBytes } from "node:crypto";
+import jsqr from "jsqr";
 import { compare, differ, places, trace } from "./changes.js";
 import { complete, defaults, validate } from "./content.js";
 
@@ -659,6 +660,44 @@ async function pages(width) {
   await v.close();
 }
 
+// Donors must reach the Ashram's own account, so the code is read from the
+// screen as a phone would read it
+const account =
+  "upi://pay?pa=eazypay.2000024635@icici&pn=MSSRILALITHAMAHESWARIASHRAM&tr=EZYS9966476971&cu=INR&mc=7299";
+async function scan(picture) {
+  const { data, info } = await sharp(picture)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const read = jsqr.default ?? jsqr;
+  return read(new Uint8ClampedArray(data), info.width, info.height)?.data;
+}
+async function giving(width, height) {
+  const v = await page(width);
+  await v.setViewportSize({ width, height });
+  await v.goto(bare.url);
+  await v.click("header [data-give]");
+  const code = v.locator("#give .qr img");
+  await code.scrollIntoViewIfNeeded();
+  await code.evaluate((img) => img.decode());
+  assert.equal(await scan(await v.screenshot()), account, "Code at " + width);
+  // The rest of the window can be reached, and nothing is cut off sideways
+  await v.locator("#give .ask .link").scrollIntoViewIfNeeded();
+  const cut = await v.$eval(".sheet", (el) => el.scrollWidth - el.clientWidth);
+  assert.equal(cut, 0);
+  const close = await v.locator("#give .close").boundingBox();
+  assert(close.y > 0 && close.y < 120, "The close button stays in reach");
+  const saved = v.waitForEvent("download");
+  await v.click("#give .qr .link");
+  const file = await saved;
+  assert.match(file.suggestedFilename(), /^Ashram-donation-QR\.jpg$/);
+  assert.equal(await scan(await file.path()), account);
+  await v.click("#give .close");
+  await v.waitForSelector("#give", { state: "hidden" });
+  await v.close();
+  console.log("Giving passed", width, height);
+}
+
 // Whatever the shape and number of the posters, they are shown whole, two of
 // them end at the same line, and nothing runs over or leaves a gap
 async function posters() {
@@ -1007,7 +1046,14 @@ try {
     notReady(),
     unreachable(),
   ]);
-  await Promise.all([finished(), posters()]);
+  await Promise.all([
+    finished(),
+    posters(),
+    giving(1440, 900),
+    giving(390, 700),
+    giving(320, 568),
+    giving(844, 390),
+  ]);
   await Promise.all([1440, 390, 320, 768, 960].map(pages));
   await Promise.all([1920, 1024, 390].map(walk));
   await Promise.all([

@@ -307,9 +307,14 @@ export const defaults = {
     volunteer: "Volunteer with us",
   },
   donations: {
+    image: "/donation-qr.jpg",
     title: "Support the Ashram",
     description:
-      "To contribute to Annadanam, medical camps or another seva, contact the trust directly for donation instructions and a receipt.",
+      "Your gift supports Annadanam, medical camps and the Ashram’s other seva. For a receipt, please contact the trust with your payment details.",
+    scan: "Scan with any UPI app",
+    save: "Save the QR code",
+    saveHint:
+      "Giving on this phone? Save the code, then choose it from your photos in your UPI app.",
     emailLabel: "Email the trust",
   },
 };
@@ -346,13 +351,19 @@ export const blank = (group, key) =>
 // shows the shipped text. After that, saved text wins and only gaps are filled.
 export function complete({ version, content }) {
   if (version === 1) return defaults;
-  return Object.fromEntries(
+  const all = Object.fromEntries(
     Object.entries(defaults).map(([group, fields]) => [
       group,
       { ...fields, ...content[group] },
     ]),
   );
+  if (all.donations.description === beforeCode)
+    all.donations.description = defaults.donations.description;
+  return all;
 }
+// The first shipped wording, from before the window had a code to scan
+const beforeCode =
+  "To contribute to Annadanam, medical camps or another seva, contact the trust directly for donation instructions and a receipt.";
 const forms = {
   image: /^\/(uploads\/)?[a-z0-9-]+\.(jpg|webp|svg)$/,
   focus: /^\d{1,3} \d{1,3}$/,
