@@ -24,6 +24,7 @@ These two settings are also the way back in. If that password is forgotten, chan
 - Uploading stores a photo at once, even before publishing, and anyone with its address can open it. Only upload photos that may be public.
 - Each event, spiritual activity and festival can have one or two posters. They are always shown whole, and the layout follows their number and shape. The home page shows the next three events, and leaves that part out when there are none.
 - The Donate window shows the Ashram's own UPI code, `public/donation-qr.jpg`, until another is published under Donate window. `npm test` scans it from the screen and fails if it leads to any other account. If the bank issues a new code, replace that file and `account` in `test.mjs`.
+- Social media links are at the bottom of every page. Under Social media, paste a link to add an account. `social.js` picks the logo and name from the address. To recognise another network, add it there.
 - Enter event dates in Indian time. An event leaves the website after its date. Remove all reviews or festivals to hide those parts.
 - Every publish is kept under Earlier versions and can be brought back. A photo deleted from the library cannot.
 - Under People & password, others can be given their own sign-in. Everyone there has full access.

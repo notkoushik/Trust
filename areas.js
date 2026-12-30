@@ -15,11 +15,14 @@ import {
   MapPin,
   MessageSquareQuote,
   Phone,
+  Share2,
   ShieldCheck,
   Type,
   UserRound,
   Users,
 } from "lucide";
+
+import { general, network } from "./social";
 
 export const pages = {
   "": "Home page",
@@ -71,6 +74,15 @@ export const areas = {
       ["Phone and email", ["phone", "email"]],
       ["Address and map", ["address", "mapUrl"]],
     ],
+  },
+  social: {
+    name: "Social media",
+    symbol: Share2,
+    route: "",
+    start: "social.title",
+    about:
+      "These links are at the bottom of every page. Paste the link of an account, and the website adds the right logo and name by itself.",
+    groups: [["Heading above the links", ["title"]]],
   },
   homepage: {
     name: "Main pictures",
@@ -187,7 +199,7 @@ export const areas = {
 };
 export const menu = {
   "": ["overview"],
-  "Update often": ["reviews", "gallery", "programmes", "contact"],
+  "Update often": ["reviews", "gallery", "programmes", "contact", "social"],
   "Other parts": [
     "homepage",
     "founder",
@@ -223,6 +235,7 @@ const labels = {
   title: "Heading",
   description: "Text",
   mapUrl: "Google Maps link",
+  url: "Link to the account",
   link: "Words on the link",
   empty: "Shown when there are no upcoming events",
   telugu: "Name in Telugu",
@@ -291,6 +304,7 @@ const labels = {
   "sections.reviews": "Reviews",
 };
 const hints = {
+  url: "Open the Ashram’s profile in the app, choose Share, then Copy link, and paste it here.",
   alt: "Read aloud to people who cannot see the photo.",
   "seva.photos.alt": "Shown under the photo.",
   "gallery.photos.alt": "Shown when someone opens the photo.",
@@ -324,6 +338,7 @@ export const kinds = {
   photos: ["photo", "Photos"],
   reviews: ["review", "Reviews"],
   questions: ["question", "Questions and answers"],
+  accounts: ["account", "Accounts"],
   events: ["event", "Upcoming events"],
   festivals: ["festival", "Festivals"],
   registrations: ["registration", "Registrations"],
@@ -342,11 +357,17 @@ export function summary(list, item, i) {
       ? item.alt
       : list === "reviews"
         ? item.quote && `“${item.quote}”`
-        : item.title;
+        : list === "accounts"
+          ? network(item.url).name
+          : item.title;
   const detail = {
     slides: () => scenes[i] ?? "Before the gallery",
     events: () => (item.date ? day(item.date) : "No date yet"),
     reviews: () => [item.name, item.location].filter(Boolean).join(", "),
+    accounts: () =>
+      general(item.url)
+        ? "Not the Ashram’s account yet. Paste its link here."
+        : item.url.replace(/^https:\/\/(www\.)?/, ""),
     festivals: () => item.season,
     photos: () => "",
   }[list];

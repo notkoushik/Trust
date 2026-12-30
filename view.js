@@ -11,7 +11,7 @@ import { page } from "./page";
 const start = 0xe000,
   finish = 0xf8ff;
 const signs = /[\ue000-\uf8ff]/g;
-const settings = ["focus", "date", "mapUrl"];
+const settings = ["focus", "date", "mapUrl", "url"];
 
 function sign(content, hold) {
   const paths = [];
@@ -24,7 +24,7 @@ function sign(content, hold) {
           walk(v, path ? `${path}.${key}` : key),
         ]),
       );
-      if (Object.keys(value).some(pictured)) out.at = path;
+      if ("url" in value || Object.keys(value).some(pictured)) out.at = path;
       return out;
     }
     const [group, ...rest] = path.split(".");

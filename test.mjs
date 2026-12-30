@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import jsqr from "jsqr";
 import { compare, differ, places, trace } from "./changes.js";
 import { complete, defaults, validate } from "./content.js";
+import { general, network, tidyLink } from "./social.js";
 
 const url = "http://127.0.0.1:5198";
 const browser = await chromium.launch({
@@ -103,6 +104,29 @@ function content() {
   assert.throws(() => validate(merged), /poster2/);
 }
 
+// A pasted link is completed, cleaned and recognised
+function accounts() {
+  for (const [pasted, link, name] of [
+    ["https://youtube.com/@ashram?si=dJq", "https://youtube.com/@ashram", "YouTube"],
+    [" www.instagram.com/ashram?igsh=x&hl=en ", "https://www.instagram.com/ashram?hl=en", "Instagram"],
+    ["http://in.linkedin.com/company/ashram", "https://in.linkedin.com/company/ashram", "LinkedIn"],
+    ["x.com/ashram", "https://x.com/ashram", "X"],
+    ["notx.com/ashram", "https://notx.com/ashram", "notx.com"],
+  ]) {
+    assert.equal(tidyLink(pasted), link);
+    assert.equal(network(link).name, name);
+    assert.equal(general(link), false);
+  }
+  assert(general("https://www.instagram.com/"));
+  const one = structuredClone(defaults);
+  for (const url of ["javascript:alert(1)", "https://a", "", 'https://a.com/"x']) {
+    one.social.accounts = [{ url }];
+    assert.throws(() => validate(one), /social/);
+  }
+  one.social.accounts = [];
+  validate(one);
+}
+
 // The list of changes says exactly what is different, and each can be undone
 function differences() {
   const live = structuredClone(defaults),
@@ -193,7 +217,7 @@ async function guided(width) {
               bottom - top > Math.min(r.height * scale, stage.height) * 0.75;
             return (
               inside &&
-              (/\.(alt|date|mapUrl|hours)$/.test(name) ||
+              (/\.(alt|date|mapUrl|hours|url)$/.test(name) ||
                 words(el?.textContent ?? "").includes(words(value)))
             );
           },
@@ -232,6 +256,7 @@ async function guided(width) {
     [".voices li >> nth=1 >> b", "reviews.reviews.1.name"],
     [".seva .photos img >> nth=1", "seva.photos.1.image"],
     ["footer a[href^=tel]", "contact.phone"],
+    [".follow li >> nth=1 >> a", "social.accounts.1.url"],
   ]) {
     await enlarge();
     await site.locator(place).click();
@@ -275,6 +300,14 @@ async function guided(width) {
   await p.waitForSelector('[data-list="programmes.events"]', {
     state: "detached",
   });
+  await open("reviews");
+  // A link pasted from an app is all it takes to add an account
+  await open("social");
+  await p.click("[data-add=accounts]");
+  await p.fill('[name="social.accounts.3.url"]', "facebook.com/ashram?fbclid=9");
+  await p.press('[name="social.accounts.3.url"]', "Tab");
+  await site.locator('.follow a[href="https://facebook.com/ashram"]:has-text("Facebook")').waitFor();
+  await p.click("[data-act=remove]");
   await open("reviews");
   // Hidden parts say so
   await p.click('[name="sections.reviews"]');
@@ -1036,6 +1069,7 @@ async function doors() {
 try {
   content();
   differences();
+  accounts();
   const hosts = [disk, cloud, lost, bare, quiet, wall];
   await Promise.all(hosts.map((one) => one.start()));
   await Promise.all([

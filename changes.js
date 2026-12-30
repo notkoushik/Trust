@@ -139,7 +139,7 @@ export function trace(live, content, saved) {
       });
     alike((a, b) => JSON.stringify(a) === JSON.stringify(b));
     alike((a, b) =>
-      ["image", "title", "quote", "name", "alt"].some((k) => a[k] && a[k] === b[k]),
+      ["image", "title", "quote", "name", "alt", "url"].some((k) => a[k] && a[k] === b[k]),
     );
   }
   return origin;

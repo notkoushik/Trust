@@ -47,6 +47,7 @@ import {
 } from "./content";
 import { page } from "./page";
 import { describe } from "./sizes";
+import { tidyLink } from "./social";
 import { escape, icon, $, $$ } from "./utils";
 import { createView } from "./view";
 
@@ -544,7 +545,7 @@ export async function admin(root) {
       ["description", "quote", "address", "note", "empty", "festivalsNote"].includes(key) ||
       /^homepage\.slides\.\d+\.title$/.test(path);
     const type =
-      { date: "date", email: "email", phone: "tel", mapUrl: "url" }[key] ??
+      { date: "date", email: "email", phone: "tel", mapUrl: "url", url: "url" }[key] ??
       "text";
     const help = hint(path);
     const id = "f-" + path.replaceAll(".", "-");
@@ -586,6 +587,7 @@ ${
         "No upcoming events. The home page leaves this part out, and the Programmes page asks visitors to call.",
       reviews: "No reviews, so visitors do not see this part.",
       festivals: "No festivals, so visitors do not see this part.",
+      accounts: "No accounts, so visitors do not see this part.",
     }[key];
     return `<section class="collection ${key === "photos" ? "tiled" : ""}"><header><h2>${many} <small>${items.length}</small></h2><div class="choices">${add}</div></header>
 ${items.length ? `<ul>${items.map((item, i) => entry(key, item, i, items)).join("")}</ul>` : `<p class="empty">${none}</p>`}</section>`;
@@ -846,6 +848,11 @@ ${n ? `<section class="card waiting"><p><b>${plural(n, "change")} not published 
     true,
   );
   editor.onchange = async ({ target }) => {
+    // Links are often pasted without their beginning, or with extras
+    if (/\.url$/.test(target.name) && tidyLink(target.value) !== target.value) {
+      target.value = tidyLink(target.value);
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     const files = [...(target.files ?? [])];
     if (!files.length) return;
     if (target.dataset.addPosters) {
@@ -1073,7 +1080,7 @@ ${n ? `<section class="card waiting"><p><b>${plural(n, "change")} not published 
           ? "Photo"
           : one.replace(/^./, (c) => c.toUpperCase()) +
               ": " +
-              escape(key === "reviews" ? from.name : from.title.replace(/\s+/g, " "));
+              escape(key === "reviews" ? from.name : summary(key, from, 0)[0]);
       },
     }[kind]();
     const whole = () =>

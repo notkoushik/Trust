@@ -5,12 +5,14 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  Globe,
   Mail,
   Phone,
   X,
 } from "lucide";
 import { posters } from "./content.js";
 import { describe } from "./sizes.js";
+import { network } from "./social.js";
 import { escape, icon } from "./utils.js";
 
 const link = (url, text, symbol = ArrowRight) =>
@@ -93,6 +95,7 @@ export function page(route, raw, arriving = false, pictures = {}) {
     visit: v,
     contact: c,
     donations: d,
+    social,
     sections,
   } = data;
   const on = (name) => sections[name] === "on";
@@ -231,11 +234,22 @@ ${route ? link(tel, p.call, Phone) : link("/programmes", p.link)}</section>`;
     ? `<section class="voices" id="reviews"><div class="block"><h2>${r.title}</h2><ul>${r.reviews.map((a) => `<li><blockquote>${a.quote}</blockquote><b>${a.name}</b>${a.location && `<span>${a.location}</span>`}</li>`).join("")}</ul></div></section>`
     : "";
 
+  // Each account is shown by the logo and name of its network
+  const accounts = social.accounts.filter((a) => network(a.url).name);
+  const follow = accounts.length
+    ? `<div class="follow"><h3>${social.title}</h3><ul>${accounts
+        .map((a) => {
+          const { name, logo } = network(a.url);
+          return `<li><a href="${a.url}" target="_blank" rel="noopener"${edit(a.at, "url")}>${logo ? `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${logo}"/></svg>` : icon(Globe)}${name}</a></li>`;
+        })
+        .join("")}</ul></div>`
+    : "";
+
   const footer = `<footer id="contact"><div class="block">${threshold}<div class="visit">${heading(c)}<p class="hours">${c.hours}</p><p>${c.days}. ${c.note}</p></div>
 <div><h3>${c.addressTitle}</h3><p>${c.address}</p>${link(c.mapUrl, c.directions, ArrowUpRight)}</div>
 <div><h3>${c.contactTitle}</h3><p><a href="${tel}">${c.phone}</a>
 <a href="${mail}">${c.email}</a></p>${link(mail + "?subject=Volunteering", c.volunteer, ArrowUpRight)}</div>
-<p class="colophon" lang="te">${id.telugu}</p>
+${follow}<p class="colophon" lang="te">${id.telugu}</p>
 <p class="bottom"><span>© ${id.name} ${id.suffix}</span><a href="#top">${n.back}</a></p></div></footer>`;
 
   const close = `<button class="close" aria-label="Close">${icon(X)}</button>`;

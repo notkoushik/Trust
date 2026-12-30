@@ -306,6 +306,14 @@ export const defaults = {
     email: "srilalithamaheshwariashram@gmail.com",
     volunteer: "Volunteer with us",
   },
+  social: {
+    title: "Follow the Ashram",
+    accounts: [
+      { url: "https://www.youtube.com/@srilalithamaheswariashram" },
+      { url: "https://www.instagram.com/" },
+      { url: "https://www.linkedin.com/" },
+    ],
+  },
   donations: {
     image: "/donation-qr.jpg",
     title: "Support the Ashram",
@@ -332,7 +340,7 @@ export const pictured = (key) =>
 export const posters = (item) =>
   ["poster", "poster2"].filter((key) => item[key]);
 export const optional = (key) =>
-  ["events", "reviews", "festivals"].includes(key);
+  ["events", "reviews", "festivals", "accounts"].includes(key);
 // Details that may be left empty. The page leaves out the line they would fill.
 export const blank = (group, key) =>
   [
@@ -367,6 +375,7 @@ const beforeCode =
 const forms = {
   image: /^\/(uploads\/)?[a-z0-9-]+\.(jpg|webp|svg)$/,
   focus: /^\d{1,3} \d{1,3}$/,
+  url: /^https:\/\/[\w-]+(\.[\w-]+)+(\/[^\s"<>]*)?$/,
   mapUrl: /^https:\/\/[^\s]+$/,
   email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/,
   phone: /^\+?[\d ()-]{7,24}$/,

@@ -1062,6 +1062,44 @@ footer h3 + p:has(> a) {
   margin-block: -9px;
   white-space: normal;
 }
+.follow {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 40px;
+  padding-top: 34px;
+  border-top: 1px solid #ffffff26;
+}
+.follow h3 {
+  margin: 0;
+}
+.follow ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.follow a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 2px 20px 0;
+  border: 1px solid #ffffff40;
+  border-radius: 48px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
+}
+.follow a:hover {
+  border-color: var(--sindoor);
+  background: var(--sindoor);
+}
+.follow svg {
+  margin-top: -2px;
+}
 .colophon {
   grid-column: 1/-1;
   margin-top: 34px;
